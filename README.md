@@ -30,6 +30,7 @@ Claude Code / Codex ──stdio (MCP)──► server/index.js ──WebSocket 1
 - **You stay in control**: per-site rules (allow / ask / block), agent tabs in their own tab group, and a side panel showing every action live.
 - **Trusted input** (opt-in) for sites that ignore scripted clicks.
 - **Several agents at once**: Claude Code and Codex sessions can share one browser.
+- **Several Chrome profiles at once**: name each profile in its side panel, then tell the agent which one to use.
 - **Local only**: the server listens on 127.0.0.1 and accepts only the extension with your private token.
 
 ## Requirements
@@ -78,12 +79,23 @@ batch     { "steps": [
 
 Set private sites (banking, email) to **Block** in the side panel before you start. See [Security](#security).
 
+### Several Chrome profiles
+
+Install the extension in each Chrome profile, paste the same token in each, and give each one a name under **Settings → Profile name** (for example `work` and `personal`). All of them stay connected at the same time. Then tell your agent which one to use:
+
+```text
+> Use the work profile and check my Jira board.
+```
+
+The agent calls `profiles` with `use: "work"`, and from then on that session works in the `work` profile. Without a pick it uses the profile that connected first. Different sessions can work in different profiles at once.
+
 ## Configuration
 
 | Setting | Where | Default | What it does |
 |---|---|---|---|
 | Token | `~/.browser-mcp-bridge-token` | created on first run | Shared secret the extension must send. Delete the file to make a new one, then paste the new token in the side panel |
 | Site rules | Side panel | every site allowed | Allow / Ask / Block per site, plus a rule for "every other site" |
+| Profile name | Side panel → Settings | `profile-` + 4 random characters | The name you give the agent to pick this Chrome profile |
 | Trusted input | Side panel checkbox | off | Real input events through `chrome.debugger` |
 | `BRIDGE_PORT` | environment variable | `17890` | Server port. The extension always dials 17890, so change this only for tests (`BRIDGE_PORT=17891 node e2e.js` copies the extension with that port) |
 | `BRIDGE_WAIT_MS` | environment variable | `35000` | How long a tool call waits for the extension to answer |
@@ -102,6 +114,7 @@ Tests (from `server/`): `npm test` runs `selftest.js` (no Chrome) and `e2e.js`, 
 
 | Tool | What it does |
 |---|---|
+| `profiles` | List the connected Chrome profiles, or pick the one this session works in (`use`) |
 | `tabs_list` | All tabs, each marked `owner: agent` or `user` |
 | `tab_open` / `tab_switch` / `tab_close` | Agent tabs go into a purple **Agent** tab group, apart from yours. `tab_open` with a URL returns the page, like `read_page` |
 | `navigate` | goto / back / forward / reload. Returns the page, like `read_page`, as soon as it is parsed and quiet (it does not wait for every ad and image) |

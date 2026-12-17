@@ -19,20 +19,22 @@ const TOKEN = fs.readFileSync(TOKEN_FILE, 'utf8').trim();
 if (process.argv.includes('--token')) { console.log(TOKEN); process.exit(0); }
 
 // ---- bridge to the extension ----
-let ext = null;
+let ext = null; // in a peer session: the owning session's socket, which relays our calls
+const exts = new Map(); // in the owning session: Chrome profile id -> { ws, name }, one per connected profile
+const chosen = new Map(); // agent session id -> profile name it picked with the profiles tool
 let seq = 0;
 const pending = new Map();
 
-// Tells the extension which local tool (Claude Code, Codex, ...) started this server, for the side panel.
+// Tells each extension which local tool (Claude Code, Codex, ...) started this server, for the side panel.
 const sendHello = () => {
   const c = server.server.getClientVersion();
-  if (c && ext?.readyState === 1) ext.send(JSON.stringify({ hello: { client: c.name, version: c.version } }));
+  if (c) for (const { ws } of exts.values()) if (ws.readyState === 1) ws.send(JSON.stringify({ hello: { client: c.name, version: c.version } }));
 };
 
-// Sessions share the bridge. The first one owns the port and the extension's connection; later ones
-// join it as peers on /peer and their calls are relayed. When the owner exits, a peer takes the port
-// and the extension reconnects to it. `ext` is whoever answers this session's calls: the extension
-// (owner) or the owner (peer); both speak {id, cmd, args} -> {id, result | error}.
+// Sessions share the bridge. The first one owns the port and the extensions' connections (one per
+// Chrome profile); later ones join it as peers on /peer and their calls are relayed. When the owner
+// exits, a peer takes the port and the extensions reconnect to it. Extensions and the owner both
+// speak {id, cmd, args} -> {id, result | error}.
 let staleOwner = false;
 const SESSION = randomBytes(4).toString('hex'); // tells the extension whose tabs are whose
 function start() {
@@ -47,7 +49,18 @@ function start() {
   });
   wss.on('listening', () => { staleOwner = false; });
   wss.on('connection', (ws, req) => {
-    if (!req.url.startsWith('/peer')) { ext?.close(); console.error('[bridge] extension connected'); return answersFrom(ws); }
+    if (!req.url.startsWith('/peer')) {
+      const q = new URL(req.url, 'http://x').searchParams;
+      const id = q.get('profile') || 'default'; // extensions before 0.7 send no profile id
+      const name = (q.get('name') || '').trim().slice(0, 40) || id;
+      // The same profile reconnecting (its worker restarted) replaces its old socket; other profiles stay.
+      exts.get(id)?.ws.close();
+      exts.set(id, { ws, name });
+      console.error(`[bridge] extension connected (profile "${name}")`);
+      listen(ws);
+      ws.on('close', () => { if (exts.get(id)?.ws === ws) exts.delete(id); });
+      return sendHello();
+    }
     ws.on('message', async (raw) => {
       let m;
       try { m = JSON.parse(raw); } catch { return; }
@@ -59,7 +72,7 @@ function start() {
   wss.on('error', (e) => {
     if (e.code !== 'EADDRINUSE') return console.error(`[bridge] ${e.message}`);
     const owner = new WebSocket(`ws://127.0.0.1:${PORT}/peer?token=${TOKEN}`);
-    owner.on('open', () => { staleOwner = false; console.error('[bridge] sharing the bridge of another session'); answersFrom(owner); });
+    owner.on('open', () => { staleOwner = false; console.error('[bridge] sharing the bridge of another session'); ext = owner; listen(owner); });
     // The port's owner answered but refused us: it runs the server from before sessions could share.
     owner.on('unexpected-response', () => { staleOwner = true; owner.terminate(); });
     owner.on('error', () => {}); // 'close' follows
@@ -67,9 +80,7 @@ function start() {
   });
 }
 
-function answersFrom(ws) {
-  ext = ws;
-  sendHello();
+function listen(ws) {
   ws.on('message', (raw) => {
     let msg;
     try { msg = JSON.parse(raw); } catch { return; }
@@ -80,11 +91,30 @@ function answersFrom(ws) {
     msg.error ? p.reject(new Error(msg.error)) : p.resolve(msg.result);
   });
   ws.on('close', () => {
-    if (ext !== ws) return;
-    ext = null;
-    // fail in-flight calls now instead of when their timers run out
-    for (const [id, p] of pending) { clearTimeout(p.timer); p.reject(new Error('Chrome extension disconnected')); pending.delete(id); }
+    if (ext === ws) ext = null;
+    // fail this socket's in-flight calls now instead of when their timers run out
+    for (const [id, p] of pending) if (p.ws === ws) { clearTimeout(p.timer); p.reject(new Error('Chrome extension disconnected')); pending.delete(id); }
   });
+}
+
+const profileNames = () => [...exts.values()].map((p) => p.name);
+// The extension that answers this session: the profile it picked, else the first one connected.
+function profileFor(session) {
+  const pick = chosen.get(session);
+  const all = [...exts.values()];
+  const p = pick == null ? all[0] : all.find((x) => x.name === pick);
+  if (!p) throw new Error(`Chrome profile "${pick}" is not connected. Connected: ${profileNames().join(', ')}. Pick one with the profiles tool.`);
+  return p.ws;
+}
+
+// The profiles tool runs here in the owning session, which knows every connected profile.
+function profiles({ use } = {}, session) {
+  if (use != null) {
+    if (!profileNames().includes(use)) throw new Error(`No connected Chrome profile named "${use}". Connected: ${profileNames().join(', ')}`);
+    chosen.set(session, use);
+  }
+  const mine = chosen.get(session) ?? profileNames()[0];
+  return profileNames().map((n) => (n === mine ? `${n} (this session works here)` : n)).join('\n');
 }
 
 // Generous, because on "ask" sites an action waits up to 2 min for the user's confirmation.
@@ -97,19 +127,23 @@ const timeoutMs = (cmd, args) => ({
 async function call(cmd, args, session = SESSION) {
   // The extension retries its connection every 30s, so a call made just after the session starts
   // waits for it instead of failing.
-  for (const end = Date.now() + WAIT_MS; ext?.readyState !== 1 && !staleOwner && Date.now() < end;) await new Promise((r) => setTimeout(r, 200));
+  const ready = () => ext?.readyState === 1 || exts.size > 0;
+  for (const end = Date.now() + WAIT_MS; !ready() && !staleOwner && Date.now() < end;) await new Promise((r) => setTimeout(r, 200));
   if (staleOwner) {
     throw new Error(`An agent session that was started before the bridge was updated owns the browser connection (port ${PORT}) and cannot share it. Close or restart that session. This one then connects by itself within a few seconds; no need to restart it.`);
   }
-  if (ext?.readyState !== 1) {
+  if (!ready()) {
     return Promise.reject(new Error('Chrome extension is not connected. Is Chrome open, and is the token from `node index.js --token` saved in the extension side panel?'));
   }
+  const peer = ext?.readyState === 1;
+  if (!peer && cmd === 'profiles') return profiles(args, session);
+  const ws = peer ? ext : profileFor(session);
   const id = ++seq;
   const ms = timeoutMs(cmd, args);
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => { pending.delete(id); reject(new Error(`${cmd} timed out after ${ms / 1000}s`)); }, ms);
-    pending.set(id, { resolve, reject, timer });
-    ext.send(JSON.stringify({ id, cmd, args, session }));
+    pending.set(id, { resolve, reject, timer, ws });
+    ws.send(JSON.stringify({ id, cmd, args, session }));
   });
 }
 
@@ -121,6 +155,9 @@ const target = {
   tabId,
 };
 const tools = {
+  profiles: ['List the Chrome profiles connected to the bridge, or pick the one this session works in with use. Each profile is a separate browser with its own logins, tabs and site rules. Without a pick, the first connected profile is used.', {
+    use: z.string().optional().describe('Profile name exactly as listed, e.g. "work"'),
+  }],
   tabs_list: ['List all open tabs with id, title, url, which is active, and owner: "you" (this session opened it), "other agent" (another session; leave it alone), "agent" or "user".', {}],
   tab_open: ['Open a new tab (optionally at a URL) and make it active. Returns the tab id and the page, same as read_page, so no read_page is needed after.', { url: z.string().optional() }],
   tab_switch: ['Make a tab active and focus its window.', { tabId: z.number().int() }],
@@ -210,6 +247,7 @@ function checkUploadPaths(paths) {
 // tab is active, so the user switching tabs (or another session) does not redirect this agent.
 let myTab = null;
 async function callInMyTab(name, args, takesTab) {
+  if (name === 'profiles' && args.use != null) myTab = null; // tab ids belong to the old profile
   // A session with no tab of its own yet gets a new one, instead of navigating whatever tab is in
   // front: that is the user's page, or another session's.
   if (name === 'navigate' && args.tabId == null && myTab == null && args.url && (args.action ?? 'goto') === 'goto') {
@@ -239,6 +277,7 @@ const instructions = `Drives the user's real Chrome. To be fast and use few toke
 - Put steps you can foresee into one batch call. Name elements that are not on the page yet with selector "label=Visible name".
 - On big pages use read_page with filter, or text:false.
 - Helpers: when you do the same routine on a site a second time, or expect to repeat it, save it with helpers action=save right away, without asking the user. Before working on a site, check the "Saved helpers" line in the page output and run a fitting helper instead of redoing its steps. To repeat a routine for many items, run the helper once with each=[...]. Keep helpers small, give each a clear name and description, do not save duplicates, and tell the user which helpers you created at the end of the task.
+- Several Chrome profiles (separate logins) may be connected. When the user names one ("use my work profile"), call profiles with use=<name> before anything else; call profiles alone to list them.
 - Other agent sessions may be using the same browser at the same time. Work only in tabs you opened (tabs_list marks them owner "you"); never act in, navigate or close a tab marked "other agent", and leave "user" tabs alone unless the user asks.`;
 
 const server = new McpServer({ name: 'browser-mcp-bridge', version: '0.6.0' }, { instructions });

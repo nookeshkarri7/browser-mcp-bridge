@@ -11,9 +11,12 @@ const local = chrome.storage.local, session = chrome.storage.session;
 // ---- status, activity log ----
 // Friendly names for MCP clientInfo.name values; anything else is shown as sent.
 const CLIENTS = { 'claude-code': 'Claude Code', 'codex-mcp-client': 'Codex', codex: 'Codex' };
-function renderStatus(on, client) {
+let profileName = '';
+let status = {};
+function renderStatus(on = status.on, client = status.client) {
+  status = { on, client };
   $('status').textContent = !on ? 'Not connected. Start a new Claude Code or Codex session (sessions opened before setup do not load the bridge).'
-    : `Connected${client ? ` to ${CLIENTS[client] || client}` : ' to local MCP server'}`;
+    : `Connected${client ? ` to ${CLIENTS[client] || client}` : ' to local MCP server'}${profileName ? ` as profile "${profileName}"` : ''}`;
   $('status').className = on ? 'on' : 'off';
 }
 
@@ -90,8 +93,10 @@ function renderHelpers(helpers = {}) {
 }
 
 // ---- wiring ----
-local.get(['token', 'trusted', 'rules', 'helpers']).then(({ token, trusted, rules, helpers }) => {
+local.get(['token', 'trusted', 'rules', 'helpers', 'profileName']).then(({ token, trusted, rules, helpers, profileName: name }) => {
   $('token').value = token || '';
+  profileName = $('profile-name').value = name || '';
+  renderStatus();
   $('setup').open = !token;
   $('trusted').checked = trusted === true;
   renderRules(rules);
@@ -105,10 +110,13 @@ session.onChanged.addListener((c) => {
   if (c.ask) renderAsk(c.ask.newValue);
 });
 local.onChanged.addListener((c) => {
+  if (c.profileName) { profileName = $('profile-name').value = c.profileName.newValue || ''; renderStatus(); }
   if (c.rules) renderRules(c.rules.newValue);
   if (c.helpers) renderHelpers(c.helpers.newValue);
 });
 
 $('trusted').onchange = (e) => local.set({ trusted: e.target.checked });
+// Saving reconnects with the new name. An empty name keeps the old one.
+$('profile-name').onchange = (e) => { const v = e.target.value.trim(); if (v) local.set({ profileName: v }); else e.target.value = profileName; };
 $('save').onclick = () => local.set({ token: $('token').value.trim() });
 $('clear').onclick = () => session.set({ log: [] });

@@ -1,26 +1,50 @@
 // Service worker: holds a WebSocket to the local MCP server, runs its commands, returns results.
 const URL_BASE = 'ws://127.0.0.1:17890/';
-let ws = null, retries = 0;
+let ws = null, retries = 0, connecting = false;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Each Chrome profile keeps its own random id, so several profiles can stay connected at once;
+// the server tells them apart by it. The name is what the user tells the agent ("use work").
+async function profile() {
+  let { profileId, profileName } = await chrome.storage.local.get(['profileId', 'profileName']);
+  if (!profileId) {
+    profileId = crypto.randomUUID();
+    profileName ||= `profile-${profileId.slice(0, 4)}`;
+    await chrome.storage.local.set({ profileId, profileName });
+  }
+  return { profileId, profileName };
+}
+
 async function connect() {
-  if (ws && ws.readyState <= WebSocket.OPEN) return;
-  const { token } = await chrome.storage.local.get('token');
-  if (!token) return;
-  ws = new WebSocket(`${URL_BASE}?token=${encodeURIComponent(token)}`);
-  ws.onopen = () => { retries = 0; setConnected(true); };
-  // Retry soon (the owning session may have just handed over to another), then leave it to the alarm.
-  ws.onclose = () => { ws = null; setConnected(false); chrome.storage.session.remove('client'); if (retries++ < 3) setTimeout(connect, 1000 * retries); };
-  ws.onmessage = async (e) => {
-    const { id, cmd, args, hello, session } = JSON.parse(e.data);
-    if (hello) return chrome.storage.session.set({ client: hello.client });
-    const sock = ws;
-    try {
-      sock.send(JSON.stringify({ id, result: await run(cmd, args || {}, session) }));
-    } catch (err) {
-      sock.send(JSON.stringify({ id, error: String(err?.message || err) }));
-    }
-  };
+  if (connecting || (ws && ws.readyState <= WebSocket.OPEN)) return;
+  connecting = true;
+  try {
+    const { token } = await chrome.storage.local.get('token');
+    if (!token) return;
+    const { profileId, profileName } = await profile();
+    const sock = new WebSocket(`${URL_BASE}?token=${encodeURIComponent(token)}&profile=${encodeURIComponent(profileId)}&name=${encodeURIComponent(profileName)}`);
+    ws = sock;
+    sock.onopen = () => { retries = 0; setConnected(true); };
+    // Retry soon (the owning session may have just handed over to another), then leave it to the alarm.
+    sock.onclose = () => {
+      if (ws !== sock) return; // an older socket closing after a newer one replaced it
+      ws = null; setConnected(false); chrome.storage.session.remove('client');
+      if (retries++ < 3) setTimeout(connect, 1000 * retries);
+    };
+    sock.onmessage = async (e) => {
+      const { id, cmd, args, hello, session } = JSON.parse(e.data);
+      if (hello) return chrome.storage.session.set({ client: hello.client });
+      // The socket can close while a command runs (session ended, Chrome restarted); drop the reply then.
+      const reply = (msg) => sock.readyState === WebSocket.OPEN && sock.send(JSON.stringify(msg));
+      try {
+        reply({ id, result: await run(cmd, args || {}, session) });
+      } catch (err) {
+        reply({ id, error: String(err?.message || err) });
+      }
+    };
+  } finally {
+    connecting = false;
+  }
 }
 
 function setConnected(on) {
@@ -35,7 +59,7 @@ setInterval(() => ws?.readyState === WebSocket.OPEN && ws.send('{"ping":1}'), 20
 chrome.alarms.create('reconnect', { periodInMinutes: 0.5 });
 chrome.alarms.onAlarm.addListener(connect);
 chrome.runtime.onStartup.addListener(connect);
-chrome.storage.onChanged.addListener((c, area) => { if (area === 'local' && c.token) { ws?.close(); ws = null; connect(); } });
+chrome.storage.onChanged.addListener((c, area) => { if (area === 'local' && (c.token || c.profileName) && !connecting) { ws?.close(); ws = null; connect(); } });
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
 // Removes screenshots and the setting left by the replay feature of v0.5 (removed in v0.6).
 chrome.runtime.onInstalled.addListener(() => { indexedDB.deleteDatabase('bridge'); chrome.storage.local.remove('record'); });

@@ -4,7 +4,12 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Fixed
+- The extension no longer flickers between connected and not connected when it runs in several Chrome profiles at once. The server used to keep a single extension connection and drop the previous one whenever another profile connected.
+- "WebSocket is already in CLOSING or CLOSED state" error when the connection closed while a command was running.
+
 ### Added
+- Several Chrome profiles connected at the same time. Each profile gets a name in the side panel (Settings → Profile name), and the new `profiles` tool lists them or picks the one a session works in.
 - MIT license, contributing guide, code of conduct, security policy, issue and PR templates, CI and Dependabot.
 - npm package metadata and a `browser-mcp-bridge` bin entry for the server.
 

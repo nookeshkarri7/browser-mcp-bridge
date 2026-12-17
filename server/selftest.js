@@ -11,7 +11,7 @@ const client = new Client({ name: 'selftest', version: '0' });
 await client.connect(new StdioClientTransport({ command: 'node', args: ['index.js'], env: { ...process.env, BRIDGE_PORT: PORT, BRIDGE_WAIT_MS: '300' } }));
 
 const tools = (await client.listTools()).tools.map((t) => t.name);
-assert.deepEqual(tools.sort(), ['ask_human', 'batch', 'click', 'downloads', 'helpers', 'history', 'hover', 'navigate', 'pdf', 'press', 'read_page', 'screenshot', 'scroll', 'tab_close', 'tab_open', 'tab_switch', 'tabs_list', 'type', 'upload', 'windows']);
+assert.deepEqual(tools.sort(), ['ask_human', 'batch', 'click', 'downloads', 'helpers', 'history', 'hover', 'navigate', 'pdf', 'press', 'profiles', 'read_page', 'screenshot', 'scroll', 'tab_close', 'tab_open', 'tab_switch', 'tabs_list', 'type', 'upload', 'windows']);
 // the agent is told, at session start, to create and reuse helpers on its own
 assert.match(client.getInstructions(), /save it with helpers action=save right away, without asking/);
 
@@ -35,6 +35,27 @@ assert.match(r.content[0].text, /"cmd": "tab_open"/, 'a session with no tab of i
 await client.callTool({ name: 'read_page', arguments: { tabId: 7 } });
 assert.match((await client.callTool({ name: 'click', arguments: { ref: 1 } })).content[0].text, /"tabId": 7/);
 assert.match((await client.callTool({ name: 'navigate', arguments: { url: 'https://example.com' } })).content[0].text, /"cmd": "navigate"[^]*"tabId": 7/);
+
+// several Chrome profiles stay connected at once, and a session picks one by name
+const text = (r) => r.content[0].text;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const tagged = (ws, tag) => ws.on('message', (m) => { const { id } = JSON.parse(m); if (id != null) ws.send(JSON.stringify({ id, result: tag })); });
+const work = await open(`${token}&profile=w1&name=work`, 'chrome-extension://abc');
+tagged(work, 'from work');
+await sleep(100);
+assert.equal(ext.readyState, WebSocket.OPEN, 'another profile connecting must not drop the first');
+assert.equal(text(await client.callTool({ name: 'profiles', arguments: {} })), 'default (this session works here)\nwork');
+await client.callTool({ name: 'profiles', arguments: { use: 'work' } });
+assert.equal(text(await client.callTool({ name: 'tabs_list', arguments: {} })), 'from work');
+assert((await client.callTool({ name: 'profiles', arguments: { use: 'nope' } })).isError, 'unknown profile name');
+// the same profile reconnecting (worker restart) replaces its own old socket only
+const work2 = await open(`${token}&profile=w1&name=work`, 'chrome-extension://abc');
+tagged(work2, 'from work2');
+await sleep(100);
+assert.notEqual(work.readyState, WebSocket.OPEN);
+assert.equal(ext.readyState, WebSocket.OPEN);
+assert.equal(text(await client.callTool({ name: 'tabs_list', arguments: {} })), 'from work2');
+await client.callTool({ name: 'profiles', arguments: { use: 'default' } });
 
 // a second session shares the bridge through the first...
 const peer = (origin) => new Promise((res) => {

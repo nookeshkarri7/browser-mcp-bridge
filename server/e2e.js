@@ -104,8 +104,8 @@ try {
     try { await call('tabs_list'); break; } catch (e) { if (i > 40) throw e; await new Promise((r) => setTimeout(r, 250)); }
   }
 
-  // the side panel names the MCP client that started the server (here this test, "e2e")
-  await panel.waitForFunction(() => document.getElementById('status').textContent === 'Connected to e2e');
+  // the side panel names the MCP client that started the server (here this test, "e2e") and this profile's default name
+  await panel.waitForFunction(() => /^Connected to e2e as profile "profile-[0-9a-f]{4}"$/.test(document.getElementById('status').textContent));
 
   // tab_open returns the tab and its page in one round trip
   const openedText = await call('tab_open', { url });
