@@ -8,7 +8,7 @@ Only the latest release gets fixes.
 
 ## Reporting a vulnerability
 
-Please **do not open a public issue**. Report privately through [GitHub security advisories](https://github.com/nookeshkarri7/browser-mcp-bridge/security/advisories/new) or by email to **YOUR_EMAIL**.
+Please **do not open a public issue**. Report privately through [GitHub security advisories](https://github.com/nookeshkarri7/browser-mcp-bridge/security/advisories/new) or by email to **nookesh@qranalytica.com**.
 
 Include what an attacker can do, the steps to reproduce, and the versions you tested. Expect a first reply within 7 days.
 

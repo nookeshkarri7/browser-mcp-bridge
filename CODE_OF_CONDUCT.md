@@ -10,4 +10,4 @@ This project follows the [Contributor Covenant, version 2.1](https://www.contrib
 
 ## Reporting
 
-Report unacceptable behaviour to **YOUR_EMAIL**. Reports are handled confidentially. Maintainers follow the Contributor Covenant's enforcement guidelines (correction, warning, temporary ban, permanent ban).
+Report unacceptable behaviour to **nookesh@qranalytica.com**. Reports are handled confidentially. Maintainers follow the Contributor Covenant's enforcement guidelines (correction, warning, temporary ban, permanent ban).
