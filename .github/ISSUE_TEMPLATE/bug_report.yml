@@ -1,0 +1,51 @@
+name: Bug report
+description: Something in the bridge or the extension does not work
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Agent called `click` with ...
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: tool
+    attributes:
+      label: Tool call that failed
+      placeholder: e.g. read_page, click, upload
+  - type: input
+    id: agent
+    attributes:
+      label: Agent / MCP client
+      placeholder: e.g. Claude Code 2.x, Codex
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      placeholder: "Extension 0.6.0, Chrome 1xx, Node 22, Windows 11"
+    validations:
+      required: true
+  - type: checkboxes
+    id: trusted
+    attributes:
+      label: Settings
+      options:
+        - label: Trusted input was on
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Side panel activity log or `[bridge]` lines from stderr. Remove your token and any private page content.
+      render: text

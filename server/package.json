@@ -1,0 +1,52 @@
+{
+  "name": "browser-mcp-bridge",
+  "version": "0.6.0",
+  "description": "MCP server that lets Claude Code, Codex or any MCP client drive your real, logged-in Chrome through a companion extension.",
+  "main": "index.js",
+  "bin": {
+    "browser-mcp-bridge": "index.js"
+  },
+  "files": [
+    "index.js",
+    "setup.js"
+  ],
+  "scripts": {
+    "test": "node selftest.js && node e2e.js",
+    "test:unit": "node selftest.js",
+    "lint": "node --check index.js && node --check setup.js && node --check selftest.js && node --check e2e.js && node --check e2e-minimised.js && node --check measure-tokens.js && node --check store-assets.js && node --check ../extension/background.js && node --check ../extension/page.js && node --check ../extension/panel.js",
+    "setup": "node setup.js"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "chrome-extension",
+    "browser-automation",
+    "claude-code",
+    "codex",
+    "ai-agent",
+    "chrome"
+  ],
+  "author": "YOUR_NAME",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nookeshkarri7/browser-mcp-bridge.git",
+    "directory": "server"
+  },
+  "homepage": "https://github.com/nookeshkarri7/browser-mcp-bridge#readme",
+  "bugs": {
+    "url": "https://github.com/nookeshkarri7/browser-mcp-bridge/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "type": "module",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "ws": "^8.23.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "puppeteer": "^26.2.0"
+  }
+}

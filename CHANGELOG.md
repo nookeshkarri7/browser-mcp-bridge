@@ -1,0 +1,27 @@
+# Changelog
+
+All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Added
+- MIT license, contributing guide, code of conduct, security policy, issue and PR templates, CI and Dependabot.
+- npm package metadata and a `browser-mcp-bridge` bin entry for the server.
+
+### Changed
+- Server package version aligned with the extension (0.6.0).
+
+## [0.6.0]
+
+First public release.
+
+### Added
+- MCP server (stdio) with a token-protected WebSocket bridge on 127.0.0.1:17890, and `npm run setup` to register it with Claude Code and Codex.
+- Tools: `tabs_list`, `tab_open`, `tab_switch`, `tab_close`, `navigate`, `read_page`, `click`, `type`, `hover`, `press`, `scroll`, `screenshot`, `downloads`, `upload`, `pdf`, `history`, `windows`, `helpers`, `ask_human`, `batch`.
+- Actions return a diff of what changed; iframes and open shadow DOM are read.
+- Opt-in trusted input through `chrome.debugger`.
+- Site rules (allow / ask / block), agent tab group, side panel with connection status and activity log.
+- Several agent sessions can share one browser.
+
+[Unreleased]: https://github.com/nookeshkarri7/browser-mcp-bridge/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/nookeshkarri7/browser-mcp-bridge/releases/tag/v0.6.0

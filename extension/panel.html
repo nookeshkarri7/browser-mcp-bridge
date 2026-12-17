@@ -1,0 +1,71 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Browser MCP Bridge</title>
+<style>
+  body { font: 13px system-ui; margin: 0; padding: 10px; color: #1f2328; }
+  #status { font-weight: 600; margin: 0 0 8px; }
+  #status.on { color: #1a7f37; } #status.off { color: #cf222e; }
+  details { margin-bottom: 8px; border: 1px solid #d0d7de; border-radius: 6px; padding: 6px 8px; }
+  summary { cursor: pointer; font-weight: 600; }
+  [hidden] { display: none !important; }
+  input:not([type=checkbox]), select { box-sizing: border-box; margin: 4px 0; padding: 4px; }
+  input:not([type=checkbox]) { width: 100%; }
+  .row { display: flex; gap: 6px; align-items: center; }
+  .row > :first-child { flex: 1; }
+  ol, ul { list-style: none; padding: 0; margin: 0; }
+  #log li { border-top: 1px solid #d0d7de; padding: 6px 0; }
+  .cmd { font-weight: 600; } .fail { color: #cf222e; } .meta { color: #656d76; float: right; }
+  pre { white-space: pre-wrap; word-break: break-word; margin: 2px 0 0; color: #424a53; font-size: 11px; }
+  .muted { color: #656d76; }
+  #ask { background: #fff8c5; border: 1px solid #d4a72c; border-radius: 6px; padding: 8px; margin-bottom: 10px; }
+  #ask-buttons button { margin: 4px 4px 0 0; }
+  h2 { font-size: 13px; margin: 8px 0 4px; }
+</style>
+<p id="status" role="status">…</p>
+
+<section id="ask" hidden aria-live="assertive">
+  <h2 id="ask-title" style="margin-top:0"></h2>
+  <p id="ask-msg" style="margin:0 0 6px;white-space:pre-wrap"></p>
+  <label for="ask-text">Note for the agent (optional)</label>
+  <input id="ask-text" autocomplete="off">
+  <div id="ask-buttons"></div>
+</section>
+
+<details id="setup">
+  <summary>Connection</summary>
+  <label for="token">Bridge token (<code>node server/index.js --token</code>)</label>
+  <input id="token" type="password" autocomplete="off">
+  <button id="save">Save and connect</button>
+</details>
+
+<details>
+  <summary>Settings</summary>
+  <p><label><input id="trusted" type="checkbox"> Trusted input: real mouse and keyboard events. Works on sites that reject scripted clicks; Tab and shortcuts work. Chrome shows a "debugging this browser" bar while it is on.</label></p>
+</details>
+
+<details id="sites">
+  <summary>Site rules</summary>
+  <p class="muted">Allow: the agent works freely. Ask: you confirm each action. Block: the agent can't see or touch the site. A rule for bank.com covers its subdomains.</p>
+  <div class="row">
+    <label for="default-rule">Every other site</label>
+    <select id="default-rule"><option value="allow">Allow</option><option value="ask">Ask</option></select>
+  </div>
+  <ul id="rules"></ul>
+  <form id="add-rule" class="row">
+    <input id="rule-host" placeholder="example.com" aria-label="Site" autocomplete="off" required>
+    <select id="rule-value" aria-label="Rule"><option value="ask">Ask</option><option value="block">Block</option><option value="allow">Allow</option></select>
+    <button>Add</button>
+  </form>
+</details>
+
+<details>
+  <summary>Saved helpers</summary>
+  <p class="muted">Step lists the agent saved for a site and can rerun.</p>
+  <ul id="helpers"></ul>
+</details>
+
+<h2>Agent activity
+  <button id="clear" style="float:right">Clear</button>
+</h2>
+<ol id="log" aria-live="polite"></ol>
+<script src="panel.js"></script>
