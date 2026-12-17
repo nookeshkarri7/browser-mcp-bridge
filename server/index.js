@@ -144,6 +144,12 @@ async function call(cmd, args, session = SESSION) {
     const timer = setTimeout(() => { pending.delete(id); reject(new Error(`${cmd} timed out after ${ms / 1000}s`)); }, ms);
     pending.set(id, { resolve, reject, timer, ws });
     ws.send(JSON.stringify({ id, cmd, args, session }));
+  }).catch((e) => {
+    // An owner from before profiles relays the command to the extension, which does not know it.
+    if (peer && cmd === 'profiles' && /Unknown command/.test(e.message)) {
+      throw new Error(`An agent session started before the bridge was updated owns the browser connection (port ${PORT}) and does not know profiles. Close or restart the older Claude Code / Codex sessions; this one takes over by itself within a few seconds.`);
+    }
+    throw e;
   });
 }
 
