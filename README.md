@@ -9,7 +9,7 @@
 ![Chrome](https://img.shields.io/badge/Chrome-116%2B-4285F4)
 [![MCP](https://img.shields.io/badge/MCP-server-8A2BE2)](https://modelcontextprotocol.io)
 
-A Chrome extension plus a small local MCP server. Your agent keeps running in its own app; the extension is its hands in your browser, where you are already signed in. It does what BrowserOS does, but as an extension instead of a separate browser.
+A Chrome extension plus a small local MCP server. Your agent keeps running in its own app; the extension is its hands in your browser, where you are already signed in.
 
 No API keys, no cloud, no chat window. Everything stays on `127.0.0.1`.
 
@@ -133,11 +133,11 @@ The slow part of browser automation is not Chrome. It is the model round trips, 
 7. **One script call per step.** There are no persistent content scripts on every page. Code is injected only when the agent acts, so your normal browsing pays nothing.
 8. **The service worker does no background work** beyond a 20 s keepalive ping.
 
-## BrowserOS feature map
+## Feature status
 
-BrowserOS (neo) is a Chromium fork, so it can do things an extension cannot. Status here:
+What works today, what is partial, and what a Chrome extension cannot do:
 
-| BrowserOS feature | Here | Notes / workaround |
+| Feature | Status | Notes / workaround |
 |---|---|---|
 | Agents drive your logged-in browser over MCP | ✅ | Local stdio MCP server + WebSocket |
 | One-click connect to Claude Code, Codex | ✅ (one command) | `npm run setup` registers with both; the side panel names the connected tool |
@@ -155,7 +155,7 @@ BrowserOS (neo) is a Chromium fork, so it can do things an extension cannot. Sta
 | Reusable per-site helpers / skills | ✅ | `helpers` tool + list in the side panel |
 | Per-site control | ✅ | Site rules: allow / ask (confirm each action) / block (agent can't see or touch it) |
 | Built-in AI chat in the side panel | ✖ not wanted | Your agent runs in Claude Code or Codex. The extension makes no AI API calls |
-| Ships as its own browser, no "debugging" banner, no restrictions | ❌ | Extensions can't script `chrome://` pages or the Web Store. That's a Chrome rule |
+| Scripting `chrome://` pages and the Web Store | ❌ | Extensions can't script `chrome://` pages or the Web Store. That's a Chrome rule |
 
 ## Plan
 
