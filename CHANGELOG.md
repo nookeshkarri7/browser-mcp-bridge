@@ -10,11 +10,13 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - Several sessions working in the same Chrome profile no longer stall each other: a prompt (`ask_human` or an Ask-site confirmation) from a session that has ended is dropped at once, instead of holding up every prompt queued behind it until it timed out.
 
 ### Added
+- Sessions list in the side panel: the last 10 agent sessions, newest first, each with an estimate of its browser tool tokens, how long it ran, its time in the browser and its number of calls. The Agent activity log now shows the last 10 actions.
 - Several Chrome profiles connected at the same time. Each profile is named after the Google account it is signed in to (or a name typed in Settings → Profile name; this needs the new `identity` and `identity.email` permissions), and the new `profiles` tool lists them or picks the one a session works in.
 - MIT license, contributing guide, code of conduct, security policy, issue and PR templates, CI and Dependabot.
 - npm package metadata and a `browser-mcp-bridge` bin entry for the server.
 
 ### Changed
+- Side panel redesigned (designed by Claude on claude.ai): one flat light/dark theme following the system setting, a status bar with an icon, a raised card for prompts, compact rule and helper rows, and the new Sessions list. Needs Chrome 123 or newer (was 116) for the theme's `light-dark()` colours.
 - Server package version aligned with the extension (0.6.0).
 
 ## [0.6.0]

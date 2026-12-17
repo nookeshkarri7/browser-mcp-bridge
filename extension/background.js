@@ -97,7 +97,25 @@ async function run(cmd, args, session) {
     };
     const { log = [] } = await chrome.storage.session.get('log');
     chrome.storage.session.set({ log: [entry, ...log].slice(0, 200) });
+    countSession(session, cmd, args, out, ok, entry.ms);
   }
+}
+
+// ---- per-session usage for the side panel: calls, browser time, and tokens of tool traffic ----
+// Tokens are estimated from what the bridge exchanges with the agent (about 4 characters a token),
+// not the model's whole usage. shortcut: a screenshot counts a flat 1,500 tokens (a 1280x800 JPEG
+// costs about that); measure the real image size if exact numbers are ever needed.
+const SCREENSHOT_TOKENS = 1500;
+let sessionsWrite = Promise.resolve(); // one read-modify-write at a time, so parallel commands don't lose counts
+function countSession(id = 'unknown', cmd, args, out, ok, ms) {
+  const chars = JSON.stringify(args).length + (cmd === 'screenshot' && ok ? SCREENSHOT_TOKENS * 4 : String(typeof out === 'string' ? out : JSON.stringify(out) ?? '').length);
+  sessionsWrite = sessionsWrite.then(async () => {
+    const [{ sessions = [] }, { client }] = await Promise.all([chrome.storage.local.get('sessions'), chrome.storage.session.get('client')]);
+    const s = sessions.find((x) => x.id === id) || { id, client, first: Date.now(), calls: 0, ms: 0, tokens: 0 };
+    Object.assign(s, { last: Date.now(), calls: s.calls + 1, ms: s.ms + ms, tokens: s.tokens + Math.ceil(chars / 4) });
+    // newest activity first; only the last 10 sessions are kept
+    await chrome.storage.local.set({ sessions: [s, ...sessions.filter((x) => x.id !== id)].slice(0, 10) });
+  }).catch(() => {});
 }
 
 // ---- helpers ----

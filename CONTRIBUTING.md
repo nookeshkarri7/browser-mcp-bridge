@@ -4,7 +4,7 @@ Thanks for helping. Bug reports, fixes, new tools and docs are all welcome.
 
 ## Set up
 
-You need Node.js 20+ and Chrome 116+.
+You need Node.js 20+ and Chrome 123+.
 
 ```bash
 git clone https://github.com/nookeshkarri7/browser-mcp-bridge.git

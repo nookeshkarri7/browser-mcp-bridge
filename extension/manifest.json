@@ -3,7 +3,7 @@
   "name": "Browser MCP Bridge",
   "version": "0.6.0",
   "description": "Lets local AI agents (Claude Code, Codex) drive this browser over MCP. Connects only to 127.0.0.1.",
-  "minimum_chrome_version": "116",
+  "minimum_chrome_version": "123",
   "background": {
     "service_worker": "background.js"
   },

@@ -6,7 +6,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![Version](https://img.shields.io/badge/version-0.6.0-blue)
 ![Node](https://img.shields.io/badge/node-%3E%3D20-brightgreen)
-![Chrome](https://img.shields.io/badge/Chrome-116%2B-4285F4)
+![Chrome](https://img.shields.io/badge/Chrome-123%2B-4285F4)
 [![MCP](https://img.shields.io/badge/MCP-server-8A2BE2)](https://modelcontextprotocol.io)
 
 A Chrome extension plus a small local MCP server. Your agent keeps running in its own app; the extension is its hands in your browser, where you are already signed in.
@@ -27,7 +27,7 @@ Claude Code / Codex ──stdio (MCP)──► server/index.js ──WebSocket 1
 - **20 browser tools** for agents: tabs, navigate, read the page, click, type, hover, press keys, scroll, screenshot, upload, download, PDF, history, windows, reusable helpers, `batch`, and `ask_human` for CAPTCHAs and 2FA.
 - **Fast by design**: actions return only what changed, so the agent rarely needs to re-read the page.
 - **Your real session**: works on sites you are logged in to, in iframes and open shadow DOM.
-- **You stay in control**: per-site rules (allow / ask / block), agent tabs in their own tab group, and a side panel showing every action live.
+- **You stay in control**: per-site rules (allow / ask / block), agent tabs in their own tab group, and a side panel showing every action live, plus each of the last 10 sessions' estimated tokens and time.
 - **Trusted input** (opt-in) for sites that ignore scripted clicks.
 - **Several agents at once**: Claude Code and Codex sessions can share one browser.
 - **Several Chrome profiles at once**: each is named after its signed-in Google account (or a name you type), and you tell the agent which one to use.
@@ -36,7 +36,7 @@ Claude Code / Codex ──stdio (MCP)──► server/index.js ──WebSocket 1
 ## Requirements
 
 - [Node.js](https://nodejs.org) 20 or newer
-- Chrome (or another Chromium browser that loads unpacked extensions) 116 or newer
+- Chrome (or another Chromium browser that loads unpacked extensions) 123 or newer
 - An MCP client: [Claude Code](https://claude.com/claude-code), Codex CLI, or any other
 
 ## Setup

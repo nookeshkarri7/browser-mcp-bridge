@@ -106,7 +106,7 @@ try {
   }
 
   // the side panel names the MCP client that started the server (here this test, "e2e") and this profile's default name
-  await panel.waitForFunction(() => /^Connected to e2e as profile "profile-[0-9a-f]{4}"$/.test(document.getElementById('status').textContent));
+  await panel.waitForFunction(() => /^Connected to e2e as profile "profile-[0-9a-f]{4}"$/.test(document.getElementById('status-text').textContent));
 
   // tab_open returns the tab and its page in one round trip
   const openedText = await call('tab_open', { url });
@@ -229,6 +229,19 @@ try {
   await panel.waitForFunction(() => document.getElementById('ask-msg').textContent === 'Queued behind it', { timeout: 5000 });
   assert.match(await answerPrompt('Done'), /Queued behind it/);
   assert.match(await queued, /done/);
+
+  // the panel lists each session's tokens and time, newest first, at most 10; missing fields show "—"
+  await panel.waitForFunction(() => /^e2e[0-9a-f]{4}/.test(document.querySelector('#sessions .session')?.textContent));
+  assert.match(await panel.$eval('#sessions .session', (e) => e.textContent), /^e2e[0-9a-f]{4}Active(just now|\d+ min ago)\d+ (s|min)\d+ (s|min) in browser\d+ calls≈ [\d.]+k? tokens$/);
+  const savedSessions = await panel.evaluate(async () => (await chrome.storage.local.get("sessions")).sessions);
+  await panel.evaluate((list) => chrome.storage.local.set({ sessions: list }), [
+    ...Array.from({ length: 11 }, (_, i) => ({ id: `fake${i}`, client: 'codex', first: i, last: 1000 + i, calls: 1, ms: 5, tokens: 10 })),
+    { id: 'old0', last: 2000 }, // recorded without usage fields
+  ]);
+  await panel.waitForFunction(() => document.querySelectorAll('#sessions .session').length === 10 && /old0/.test(document.getElementById('sessions').textContent));
+  assert.match(await panel.$eval('#sessions .session', (e) => e.textContent), /^Agentold0.*—— in browser— calls≈ — tokens$/);
+  assert.equal(await panel.$$eval('#log .log', (l) => l.length <= 10), true);
+  await panel.evaluate((list) => chrome.storage.local.set({ sessions: list }), savedSessions);
 
   // ---- phase 4 ----
   const tab = { tabId: opened.id }; // explicit: the panel tab becomes active when we answer prompts
