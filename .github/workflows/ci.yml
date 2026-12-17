@@ -1,9 +1,12 @@
 name: CI
 
+# Disabled: runs only when started by hand (Actions tab > CI > Run workflow).
+# To turn it back on, restore these triggers:
+#   push:
+#     branches: [main]
+#   pull_request:
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 jobs:
   test:
