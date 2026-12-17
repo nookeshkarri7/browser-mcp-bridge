@@ -30,7 +30,7 @@ Claude Code / Codex ──stdio (MCP)──► server/index.js ──WebSocket 1
 - **You stay in control**: per-site rules (allow / ask / block), agent tabs in their own tab group, and a side panel showing every action live.
 - **Trusted input** (opt-in) for sites that ignore scripted clicks.
 - **Several agents at once**: Claude Code and Codex sessions can share one browser.
-- **Several Chrome profiles at once**: name each profile in its side panel, then tell the agent which one to use.
+- **Several Chrome profiles at once**: each is named after its signed-in Google account (or a name you type), and you tell the agent which one to use.
 - **Local only**: the server listens on 127.0.0.1 and accepts only the extension with your private token.
 
 ## Requirements
@@ -81,7 +81,7 @@ Set private sites (banking, email) to **Block** in the side panel before you sta
 
 ### Several Chrome profiles
 
-Install the extension in each Chrome profile, paste the same token in each, and give each one a name under **Settings → Profile name** (for example `work` and `personal`). All of them stay connected at the same time. Then tell your agent which one to use:
+Install the extension in each Chrome profile, paste the same token in each, Each profile is named after the Google account it is signed in to (for example `you@work.com`); to use a shorter name, type one under **Settings → Profile name** (for example `work`). All of them stay connected at the same time. Then tell your agent which one to use:
 
 ```text
 > Use the work profile and check my Jira board.
@@ -95,7 +95,7 @@ The agent calls `profiles` with `use: "work"`, and from then on that session wor
 |---|---|---|---|
 | Token | `~/.browser-mcp-bridge-token` | created on first run | Shared secret the extension must send. Delete the file to make a new one, then paste the new token in the side panel |
 | Site rules | Side panel | every site allowed | Allow / Ask / Block per site, plus a rule for "every other site" |
-| Profile name | Side panel → Settings | `profile-` + 4 random characters | The name you give the agent to pick this Chrome profile |
+| Profile name | Side panel → Settings | the profile's signed-in Google account email, else `profile-` + 4 characters | The name you give the agent to pick this Chrome profile |
 | Trusted input | Side panel checkbox | off | Real input events through `chrome.debugger` |
 | `BRIDGE_PORT` | environment variable | `17890` | Server port. The extension always dials 17890, so change this only for tests (`BRIDGE_PORT=17891 node e2e.js` copies the extension with that port) |
 | `BRIDGE_WAIT_MS` | environment variable | `35000` | How long a tool call waits for the extension to answer |

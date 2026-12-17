@@ -8,6 +8,8 @@ Browser MCP Bridge is a Chrome extension that lets an AI agent running on your o
 
 When your connected agent asks for it, the extension reads the content, title and URL of web pages, your tab list, your browsing history and your download list, and performs actions such as clicks, typing, uploads and downloads.
 
+To name each Chrome profile, the extension reads the email of the Google account the profile is signed in to, unless you type a name yourself. It sends that name only to the companion server on your computer.
+
 ## Where data goes
 
 - The extension sends this data only to the companion server on your own computer, over a local connection to 127.0.0.1 protected by a token you set. It has no servers of its own, no accounts, no analytics and no advertising.

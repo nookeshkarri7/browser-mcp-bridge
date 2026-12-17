@@ -55,6 +55,7 @@ Lets an AI agent running on the user's own computer operate the user's browser (
 | downloads | Lets the agent start a download and wait for it to finish, and lists recent downloads it asks about. |
 | history | Lets the agent search the user's browsing history when asked (for example "the page I opened yesterday"). Pages on blocked sites are left out. |
 | notifications | Alerts the user when an action on an "Ask" site is waiting for their approval. |
+| identity, identity.email | Reads the email of the Google account this Chrome profile is signed in to, and uses it as the profile's name so the user can tell their local agent which profile to work in. It is sent only to the companion server on 127.0.0.1. |
 | Host permission `<all_urls>` | The agent can be asked to work on any site the user chooses, so the page script must run on any page. The user limits this with Block and Ask site rules. |
 
 **Remote code:** No. All code is in the package. The extension runs no code received from the server: it receives tool commands (for example "click element 12") and runs its own bundled handlers.

@@ -95,28 +95,29 @@ function renderHelpers(helpers = {}) {
 // ---- wiring ----
 local.get(['token', 'trusted', 'rules', 'helpers', 'profileName']).then(({ token, trusted, rules, helpers, profileName: name }) => {
   $('token').value = token || '';
-  profileName = $('profile-name').value = name || '';
-  renderStatus();
+  $('profile-name').value = name || '';
   $('setup').open = !token;
   $('trusted').checked = trusted === true;
   renderRules(rules);
   renderHelpers(helpers);
 });
-session.get(['connected', 'client', 'log', 'ask']).then(({ connected, client, log, ask }) => { renderStatus(connected, client); renderLog(log); renderAsk(ask); });
+// The name in use (typed, or the signed-in account) comes from the service worker.
+const showProfile = (name = '') => { profileName = name; $('profile-name').placeholder = name; renderStatus(); };
+session.get(['connected', 'client', 'log', 'ask', 'profile']).then(({ connected, client, log, ask, profile }) => { renderStatus(connected, client); showProfile(profile); renderLog(log); renderAsk(ask); });
 
 session.onChanged.addListener((c) => {
   if (c.connected || c.client) session.get(['connected', 'client']).then(({ connected, client }) => renderStatus(connected, client));
+  if (c.profile) showProfile(c.profile.newValue);
   if (c.log) renderLog(c.log.newValue);
   if (c.ask) renderAsk(c.ask.newValue);
 });
 local.onChanged.addListener((c) => {
-  if (c.profileName) { profileName = $('profile-name').value = c.profileName.newValue || ''; renderStatus(); }
   if (c.rules) renderRules(c.rules.newValue);
   if (c.helpers) renderHelpers(c.helpers.newValue);
 });
 
 $('trusted').onchange = (e) => local.set({ trusted: e.target.checked });
-// Saving reconnects with the new name. An empty name keeps the old one.
-$('profile-name').onchange = (e) => { const v = e.target.value.trim(); if (v) local.set({ profileName: v }); else e.target.value = profileName; };
+// Saving reconnects with the new name. Empty goes back to the signed-in account's name.
+$('profile-name').onchange = (e) => { const v = e.target.value.trim(); v ? local.set({ profileName: v }) : local.remove('profileName'); };
 $('save').onclick = () => local.set({ token: $('token').value.trim() });
 $('clear').onclick = () => session.set({ log: [] });

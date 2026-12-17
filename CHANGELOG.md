@@ -9,7 +9,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - "WebSocket is already in CLOSING or CLOSED state" error when the connection closed while a command was running.
 
 ### Added
-- Several Chrome profiles connected at the same time. Each profile gets a name in the side panel (Settings → Profile name), and the new `profiles` tool lists them or picks the one a session works in.
+- Several Chrome profiles connected at the same time. Each profile is named after the Google account it is signed in to (or a name typed in Settings → Profile name; this needs the new `identity` and `identity.email` permissions), and the new `profiles` tool lists them or picks the one a session works in.
 - MIT license, contributing guide, code of conduct, security policy, issue and PR templates, CI and Dependabot.
 - npm package metadata and a `browser-mcp-bridge` bin entry for the server.
 
