@@ -30,11 +30,13 @@ async function connect() {
     sock.onclose = () => {
       if (ws !== sock) return; // an older socket closing after a newer one replaced it
       ws = null; setConnected(false); chrome.storage.session.remove('client');
+      cancelPrompts(); // their answers could no longer reach the agent
       if (retries++ < 3) setTimeout(connect, 1000 * retries);
     };
     sock.onmessage = async (e) => {
-      const { id, cmd, args, hello, session } = JSON.parse(e.data);
+      const { id, cmd, args, hello, session, cancel } = JSON.parse(e.data);
       if (hello) return chrome.storage.session.set({ client: hello.client });
+      if (cancel) return cancelPrompts(cancel);
       // The socket can close while a command runs (session ended, Chrome restarted); drop the reply then.
       const reply = (msg) => sock.readyState === WebSocket.OPEN && sock.send(JSON.stringify(msg));
       try {
@@ -78,7 +80,7 @@ async function run(cmd, args, session) {
   let ok = true, out;
   try {
     await rulesReady;
-    await enforcePolicy(cmd, args);
+    await enforcePolicy(cmd, args, session);
     // A selector may name something an earlier step is still bringing up (a menu, a dialog), so wait up
     // to 3s for it. Nothing has been done to the page when the element is not found, so retrying is safe.
     for (const end = Date.now() + 3000; ; await sleep(200)) {
@@ -390,7 +392,10 @@ function findMarked(node, token) {
 
 // ---- prompts to the user (ask_human, action confirmations) ----
 // One at a time: each waits its turn in the side panel. Reply: { status, text }.
+// A prompt whose session has gone can never be answered, and would hold up every prompt queued
+// behind it (other sessions' Allow/Deny confirmations), so those are cancelled: see cancelPrompts.
 let askSeq = 0, promptChain = Promise.resolve();
+const waiting = new Set(); // { session, cancel } for every prompt queued or on screen
 chrome.notifications.onClicked.addListener(async (id) => {
   if (!id.startsWith('ask-')) return;
   const win = await chrome.windows.getLastFocused();
@@ -398,13 +403,21 @@ chrome.notifications.onClicked.addListener(async (id) => {
   chrome.notifications.clear(id);
 });
 
-function prompt(opts) {
-  const p = promptChain.then(() => showPrompt(opts));
+function prompt(opts, session) {
+  const w = { session, cancelled: false, onCancel: null };
+  w.cancel = () => { w.cancelled = true; w.onCancel?.(); };
+  waiting.add(w);
+  const p = promptChain.then(() => (w.cancelled ? { status: 'cancelled' } : showPrompt(opts, w))).finally(() => waiting.delete(w));
   promptChain = p.catch(() => {});
   return p;
 }
 
-async function showPrompt({ title, message, buttons, timeoutSec }) {
+// sessions: ids whose prompts to drop; none = all of them (the bridge connection closed).
+function cancelPrompts(sessions) {
+  for (const w of waiting) if (!sessions || sessions.includes(w.session)) w.cancel();
+}
+
+async function showPrompt({ title, message, buttons, timeoutSec }, w) {
   const id = `ask-${Date.now()}-${++askSeq}`;
   await chrome.storage.session.set({ ask: { id, title, message, buttons, at: Date.now() } });
   chrome.action.setBadgeText({ text: '?' });
@@ -417,6 +430,7 @@ async function showPrompt({ title, message, buttons, timeoutSec }) {
     const done = (v) => { chrome.storage.onChanged.removeListener(l); clearTimeout(t); resolve(v); };
     const l = (c, area) => { if (area === 'session' && c.askReply?.newValue?.id === id) done(c.askReply.newValue); };
     const t = setTimeout(() => done({ status: 'timeout' }), timeoutSec * 1000);
+    w.onCancel = () => done({ status: 'cancelled' });
     chrome.storage.onChanged.addListener(l);
   });
   chrome.notifications.clear(id);
@@ -468,7 +482,7 @@ async function describeAction(cmd, args, host) {
   return `${cmd} ${target}${extra} on ${host}`.replace(/\s+/g, ' ');
 }
 
-async function enforcePolicy(cmd, args) {
+async function enforcePolicy(cmd, args, session) {
   const kind = POLICY[cmd];
   if (!kind) return;
   const host = await targetHost(cmd, args);
@@ -479,7 +493,7 @@ async function enforcePolicy(cmd, args) {
   const reply = await prompt({
     title: 'Allow this agent action?', message: what, timeoutSec: 120,
     buttons: [['allow', 'Allow'], ['allow15', 'Allow on this site for 15 min'], ['deny', 'Deny']],
-  });
+  }, session);
   if (reply.status === 'allow15') grants.set(host, Date.now() + 15 * 60000);
   else if (reply.status !== 'allow') {
     throw new Error(reply.status === 'timeout' ? `No confirmation from the user within 2 minutes for: ${what}`
@@ -642,11 +656,11 @@ const handlers = {
   },
 
   // Pauses the agent until the user acts (CAPTCHA, 2FA, a decision) in the side panel.
-  async ask_human({ message, timeoutSec = 300 }) {
+  async ask_human({ message, timeoutSec = 300 }, session) {
     const reply = await prompt({
       title: 'Your agent needs help', message, timeoutSec,
       buttons: [['done', 'Done'], ['declined', "I won't do this"]],
-    });
+    }, session);
     if (reply.status === 'done') return `The user says it is done.${reply.text ? ` Their note: ${reply.text}` : ''}`;
     if (reply.status === 'declined') return `The user declined.${reply.text ? ` Their note: ${reply.text}` : ''} Do not retry this step without asking.`;
     return `No answer from the user within ${timeoutSec}s.`;

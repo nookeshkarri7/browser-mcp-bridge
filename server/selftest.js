@@ -63,6 +63,13 @@ const peer = (origin) => new Promise((res) => {
   ws.on('open', () => res(ws)); ws.on('error', () => res(null));
 });
 assert.equal(await peer('https://evil.example'), null, 'a web page must not be able to join as a session');
+// a session that leaves gets its prompts in the side panel dropped (they could hold up other sessions')
+const cancels = new Promise((r) => ext.on('message', (m) => { const { cancel } = JSON.parse(m); if (cancel) r(cancel); }));
+const leaving = await peer();
+leaving.send(JSON.stringify({ id: 1, cmd: 'tabs_list', args: {}, session: 'leaving' }));
+await new Promise((r) => leaving.on('message', r));
+leaving.close();
+assert.deepEqual(await cancels, ['leaving']);
 const second = new Client({ name: 'second', version: '0' });
 await second.connect(new StdioClientTransport({ command: 'node', args: ['index.js'], env: { ...process.env, BRIDGE_PORT: PORT }, stderr: 'ignore' }));
 const both = await Promise.all([client, second].map((c) => c.callTool({ name: 'tabs_list', arguments: {} })));

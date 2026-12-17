@@ -4,6 +4,7 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import puppeteer from 'puppeteer';
+import WebSocket from 'ws';
 import assert from 'node:assert';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -217,6 +218,17 @@ try {
   const asked = call('ask_human', { message: 'Please solve the CAPTCHA', timeoutSec: 30 });
   assert.match(await answerPrompt('Done', 'solved it'), /CAPTCHA/);
   assert.match(await asked, /done\. Their note: solved it/);
+
+  // a prompt from a session that leaves is dropped at once, so it can't hold up other sessions' prompts
+  const gone = new WebSocket(`ws://127.0.0.1:${PORT || 17890}/peer?token=${token}`);
+  await new Promise((r) => gone.on('open', r));
+  gone.send(JSON.stringify({ id: 1, cmd: 'ask_human', args: { message: 'From a session that leaves', timeoutSec: 600 }, session: 'gone' }));
+  await panel.waitForFunction(() => document.getElementById('ask-msg').textContent === 'From a session that leaves');
+  const queued = call('ask_human', { message: 'Queued behind it', timeoutSec: 30 });
+  gone.close();
+  await panel.waitForFunction(() => document.getElementById('ask-msg').textContent === 'Queued behind it', { timeout: 5000 });
+  assert.match(await answerPrompt('Done'), /Queued behind it/);
+  assert.match(await queued, /done/);
 
   // ---- phase 4 ----
   const tab = { tabId: opened.id }; // explicit: the panel tab becomes active when we answer prompts

@@ -61,10 +61,18 @@ function start() {
       ws.on('close', () => { if (exts.get(id)?.ws === ws) exts.delete(id); });
       return sendHello();
     }
+    const sessions = new Set(); // agent sessions that sent calls over this peer socket
+    // That session is gone: its prompts in the side panel can't be answered, and would hold up the
+    // prompts queued behind them (other sessions' confirmations), so the extensions drop them.
+    ws.on('close', () => {
+      if (!sessions.size) return;
+      for (const p of exts.values()) if (p.ws.readyState === 1) p.ws.send(JSON.stringify({ cancel: [...sessions] }));
+    });
     ws.on('message', async (raw) => {
       let m;
       try { m = JSON.parse(raw); } catch { return; }
       if (m.id == null) return;
+      if (m.session) sessions.add(m.session);
       const reply = await call(m.cmd, m.args, m.session).then((result) => ({ id: m.id, result }), (e) => ({ id: m.id, error: e.message }));
       if (ws.readyState === 1) ws.send(JSON.stringify(reply));
     });
