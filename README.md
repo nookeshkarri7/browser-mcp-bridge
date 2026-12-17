@@ -193,4 +193,4 @@ Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup, te
 
 ## License
 
-[MIT](LICENSE) © 2026 YOUR_NAME
+[MIT](LICENSE) © 2026 Nookesh Karri
