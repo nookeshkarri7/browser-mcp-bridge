@@ -90,7 +90,7 @@ function renderAsk(ask) {
   const buttons = ask.buttons || [['done', 'Done'], ['declined', "I won't do this"]];
   $('ask-buttons').className = buttons.length > 2 ? 'ask-actions ask-actions--stack' : 'ask-actions';
   $('ask-buttons').replaceChildren(...buttons.map(([status, label], i) =>
-    el('button', { type: 'button', className: i ? 'btn' : 'btn btn--primary', textContent: label, onclick: () => session.set({ askReply: { id: ask.id, status, text: $('ask-text').value.trim() } }) })));
+    el('button', { type: 'button', className: i ? (status === 'deny' ? 'btn btn--danger' : 'btn') : 'btn btn--primary', textContent: label, onclick: () => session.set({ askReply: { id: ask.id, status, text: $('ask-text').value.trim() } }) })));
   $('ask-buttons').firstChild?.focus();
 }
 

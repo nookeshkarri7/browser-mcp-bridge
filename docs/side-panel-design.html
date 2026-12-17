@@ -1,0 +1,684 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Browser MCP Bridge · side panel design</title>
+<style>
+/* =====================================================================
+   BROWSER MCP BRIDGE · SIDE PANEL            (port this whole block)
+   Put class="bmb" on the side panel <body>. Light and dark share every
+   rule below: each token holds both values through light-dark(), and
+   color-scheme: light dark makes it follow prefers-color-scheme.
+   Layout: one flat surface with hairline sections; the ask card is the
+   only raised, warm element, so it is the first thing the eye finds.
+   ===================================================================== */
+:root {
+  color-scheme: light dark;
+
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas, monospace;
+
+  /* surfaces */
+  --bg:          light-dark(#ffffff, #17191d);
+  --bg-sunken:   light-dark(#f3f5f8, #101215);
+  --bg-hover:    light-dark(#eff1f5, #20242a);
+  --field:       light-dark(#ffffff, #111317);
+  --line:        light-dark(#e2e5ea, #2a2e35);
+  --line-strong: light-dark(#868d99, #6e7684);   /* control borders, 3:1 or better */
+
+  /* text */
+  --text:   light-dark(#191c21, #e7e9ed);
+  --text-2: light-dark(#4f5663, #b0b6c1);
+  --text-3: light-dark(#666d7a, #8c94a2);
+
+  /* primary action: ink, not a hue */
+  --ink:    light-dark(#1f2328, #e7e9ed);
+  --on-ink: light-dark(#ffffff, #15171b);
+
+  /* accent: focus, active session, checkbox */
+  --accent:      light-dark(#1b55c4, #8fb4ff);
+  --accent-soft: light-dark(#ebf1fc, #1a2439);
+  --focus:       light-dark(#1b55c4, #a9c5ff);
+
+  /* semantic */
+  --ok:        light-dark(#17703c, #5fd08a);
+  --err:       light-dark(#b3261e, #ff8f85);
+  --err-soft:  light-dark(#fdeceb, #2e1715);
+  --warn:      light-dark(#8a5300, #f2bb5e);
+  --warn-line: light-dark(#dba233, #8f6a22);
+  --warn-dot:  light-dark(#dba233, #f2bb5e);
+  --warn-soft: light-dark(#fff5dc, #2a2110);
+  --warn-ring: light-dark(rgb(219 162 51 / .45), rgb(242 187 94 / .4));
+}
+
+.bmb {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.45 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+.bmb *, .bmb *::before, .bmb *::after { box-sizing: border-box; }
+.bmb :where(p, ul, h2, h3, pre) { margin: 0; padding: 0; }
+.bmb ul { list-style: none; }
+.bmb code, .bmb .mono { font-family: var(--mono); font-size: 11.5px; }
+.bmb .icon { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* focus: one ring everywhere (.is-focus only exists to show it on an artboard) */
+.bmb :focus-visible, .bmb .is-focus { outline: 2px solid var(--focus); outline-offset: 1px; }
+.bmb summary:focus-visible { outline-offset: -2px; }
+
+/* ---- 1. status line ---- */
+.status { position: sticky; top: 0; z-index: 2; display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; background: var(--bg); border-bottom: 1px solid var(--line); font-size: 12.5px; line-height: 1.4; }
+.status .icon { margin-top: 2px; }
+.status-key { font-weight: 650; }
+.status--ok .icon, .status--ok .status-key { color: var(--ok); }
+.status--err { background: var(--err-soft); }
+.status--err .icon, .status--err .status-key { color: var(--err); }
+.status-id { font-family: var(--mono); font-size: 11.5px; overflow-wrap: anywhere; }
+
+/* ---- 2. ask prompt card ---- */
+.ask { display: grid; gap: 10px; margin: 12px; padding: 12px; background: var(--warn-soft); border: 1px solid var(--warn-line); border-radius: 10px; box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 8px 18px -10px var(--warn-ring); }
+.ask-flag { display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 650; color: var(--warn); }
+.ask-flag::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: bmb-pulse 1.6s ease-out infinite; }
+@keyframes bmb-pulse { from { box-shadow: 0 0 0 0 var(--warn-ring); } to { box-shadow: 0 0 0 7px transparent; } }
+.ask-title { font-size: 14px; font-weight: 650; line-height: 1.3; text-wrap: balance; }
+.ask-msg { overflow-wrap: anywhere; }
+.ask-actions { display: flex; gap: 6px; }
+.ask-actions .btn { flex: 1; }
+.ask-actions--stack { flex-direction: column; }
+.ask-actions--stack .btn { flex: none; }
+
+/* ---- controls ---- */
+.field { display: grid; gap: 5px; }
+.label { font-size: 12px; font-weight: 600; }
+.label-opt { font-weight: 400; color: var(--text-2); }
+.help { font-size: 12px; color: var(--text-2); }
+.help b { font-weight: 600; color: var(--text); }
+.row { display: flex; gap: 8px; }
+.row > .input { flex: 1; min-width: 0; }
+
+.input, .select select { width: 100%; height: 30px; padding: 0 8px; font: inherit; font-size: 12.5px; color: var(--text); background: var(--field); border: 1px solid var(--line-strong); border-radius: 6px; }
+.input::placeholder { color: var(--text-3); opacity: 1; }
+.select { position: relative; display: block; }
+.select select { appearance: none; padding-right: 24px; cursor: pointer; }
+.select::after { content: ""; position: absolute; right: 10px; top: 50%; width: 6px; height: 6px; border: solid var(--text-2); border-width: 0 1.5px 1.5px 0; transform: translateY(-70%) rotate(45deg); pointer-events: none; }
+
+.check { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: start; font-size: 12px; color: var(--text-2); cursor: pointer; }
+.check input { width: 15px; height: 15px; margin: 1px 0 0; accent-color: var(--accent); }
+.check b { font-weight: 600; color: var(--text); }
+
+.btn { height: 30px; padding: 0 12px; font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; color: var(--text); background: var(--bg); border: 1px solid var(--line-strong); border-radius: 6px; cursor: pointer; }
+.btn:hover { background: var(--bg-hover); }
+.btn--primary { color: var(--on-ink); background: var(--ink); border-color: var(--ink); }
+.btn--primary:hover { background: var(--ink); opacity: .88; }
+.btn--danger { color: var(--err); }
+.btn--quiet { height: 26px; padding: 0 8px; font-weight: 500; color: var(--text-2); background: transparent; border-color: transparent; }
+.btn:disabled { color: var(--text-3); cursor: default; opacity: .6; }
+.icon-btn { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; color: var(--text-3); background: transparent; border: 0; border-radius: 6px; cursor: pointer; }
+.icon-btn:hover { color: var(--err); background: var(--bg-hover); }
+
+/* ---- sections (3 to 8 all use this) ---- */
+.sec { position: relative; border-bottom: 1px solid var(--line); }
+.sec > summary { display: flex; align-items: center; gap: 9px; height: 36px; padding: 0 12px; list-style: none; cursor: pointer; user-select: none; }
+.sec > summary::-webkit-details-marker { display: none; }
+.sec > summary::before { content: ""; width: 6px; height: 6px; margin-left: 2px; border: solid var(--text-3); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform .15s; }
+.sec[open] > summary::before { transform: translateY(-2px) rotate(45deg); }
+.sec > summary:hover { background: var(--bg-hover); }
+.sec-title { font-size: 12.5px; font-weight: 600; }
+.sec-meta { margin-left: auto; font-size: 11.5px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.sec-action { position: absolute; top: 5px; right: 8px; }
+.sec-body { display: grid; gap: 10px; padding: 2px 12px 14px; }
+.sec-body--flush { gap: 0; padding: 0; }
+.empty { padding: 2px 12px 14px; font-size: 12px; color: var(--text-3); }
+.sec-body > .empty { padding: 0; }
+
+/* ---- 5. site rules ---- */
+.rules { display: grid; gap: 6px; }
+.rule { display: grid; grid-template-columns: minmax(0, 1fr) 88px 48px; gap: 6px; align-items: center; }
+.rule .icon-btn { justify-self: start; }
+.rule .btn { padding: 0; }
+.rule--default { padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.rule-name { font-size: 12.5px; font-weight: 600; }
+.rule-host { font-family: var(--mono); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rule-host::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 8px; vertical-align: 1px; border-radius: 50%; background: var(--ok); }
+.rule:has(option[value="ask"]:checked) .rule-host::before { background: var(--warn-dot); }
+.rule:has(option[value="block"]:checked) .rule-host::before { background: var(--err); border-radius: 1px; }
+
+/* ---- 6. saved helpers ---- */
+.hgroup { display: grid; gap: 2px; }
+.hsite { font-family: var(--mono); font-size: 11.5px; font-weight: 500; color: var(--text-3); }
+.helper { display: grid; grid-template-columns: minmax(0, 1fr) 28px; gap: 6px; align-items: start; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.helper:last-child { border-bottom: 0; padding-bottom: 0; }
+.helper-name { font-size: 12.5px; font-weight: 600; overflow-wrap: anywhere; }
+.helper-steps { margin-left: 6px; font-size: 11.5px; color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.helper-desc { font-size: 12px; color: var(--text-2); }
+
+/* ---- 7. sessions ---- */
+.session { display: grid; gap: 3px; padding: 8px 12px; border-top: 1px solid var(--line); }
+.session--active { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+.session-top { display: flex; align-items: center; gap: 6px; }
+.session-name { font-size: 12.5px; font-weight: 600; }
+.session-id { padding: 0 4px; font-family: var(--mono); font-size: 11px; color: var(--text-2); background: var(--bg-sunken); border: 1px solid var(--line); border-radius: 4px; }
+.session-now { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 650; color: var(--accent); }
+.session-now::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.session-when { margin-left: auto; font-size: 11.5px; color: var(--text-3); white-space: nowrap; }
+.session-stats { display: grid; grid-template-columns: 60px minmax(0, 1fr) 56px auto; gap: 8px; font-size: 11.5px; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.session-stats > :last-child { text-align: right; }
+.session-stats > * { overflow: hidden; text-overflow: ellipsis; }
+.note { padding: 8px 12px 12px; font-size: 11.5px; color: var(--text-3); border-top: 1px solid var(--line); }
+
+/* ---- 8. agent activity ---- */
+.log { display: grid; gap: 5px; padding: 8px 12px 10px; border-top: 1px solid var(--line); }
+.log-head { display: flex; align-items: baseline; gap: 8px; }
+.log-cmd { font-family: var(--mono); font-size: 12px; font-weight: 600; }
+.log-meta { margin-left: auto; font-size: 11.5px; color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.log-io { max-height: 132px; overflow: auto; padding: 6px 8px; font-family: var(--mono); font-size: 11.5px; line-height: 1.5; color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg-sunken); border-radius: 6px; }
+.log-res { color: var(--text); }
+.log--fail .log-cmd, .log--fail .log-res, .log-x { color: var(--err); }
+.log--fail .log-io { box-shadow: inset 2px 0 0 var(--err); }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ---- extension only (not in the design sheet) ---- */
+/* .ask and friends set display, which would otherwise override the hidden attribute */
+.bmb [hidden] { display: none !important; }
+/* empty text inside a flush list (Sessions, Agent activity) keeps the section's side padding */
+.sec-body--flush > .empty { padding: 4px 12px 12px; }
+/* space between the site groups of saved helpers */
+#helpers { display: grid; gap: 12px; }
+
+/* ===== showcase only: page, frames, forced themes ===== */
+body { margin: 0; background: light-dark(#e6e9ee, #0a0b0d); color: light-dark(#191c21, #e7e9ed); font: 13px/1.45 var(--font); }
+.sheet-head { padding: 28px clamp(16px, 4vw, 32px) 4px; max-width: 72ch; }
+.sheet-head h1 { margin: 0 0 6px; font-size: 20px; font-weight: 650; }
+.sheet-head p { margin: 0 0 6px; color: var(--text-2); }
+.boards { display: flex; flex-wrap: wrap; gap: 28px; padding: 20px clamp(16px, 4vw, 32px) 48px; }
+.board { flex: 0 1 380px; min-width: 300px; display: flex; flex-direction: column; gap: 10px; }
+.board-label b { display: block; font-weight: 650; }
+.board-label span { font-size: 12px; color: var(--text-2); }
+.frame { display: flex; flex-direction: column; overflow: hidden; background: var(--bg); border-radius: 10px; box-shadow: 0 0 0 1px light-dark(#cfd4dc, #30343c), 0 16px 32px -20px rgb(0 0 0 / .4); }
+.frame[data-theme="light"] { color-scheme: light; }
+.frame[data-theme="dark"] { color-scheme: dark; }
+.chrome-bar { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; font: 500 13px/1 var(--font); color: var(--text); background: var(--bg-sunken); border-bottom: 1px solid var(--line); }
+.chrome-bar i { width: 14px; height: 14px; border-radius: 4px; background: #6d28d9; }
+.frame .status { position: static; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-ok" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5"/><path d="M5.2 8.2l1.9 1.9 3.7-4"/></symbol>
+  <symbol id="i-err" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5"/><path d="M5.8 5.8l4.4 4.4M10.2 5.8l-4.4 4.4"/></symbol>
+  <symbol id="i-x" viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5M6.8 7v3.5M9.2 7v3.5"/></symbol>
+</svg>
+<header class="sheet-head">
+  <h1>Browser MCP Bridge · side panel</h1>
+  <p>The shipped side panel in five states, rendered from the extension's own <code>panel.html</code>, <code>panel.js</code> and <code>panel.css</code> with sample data. Light and dark come from one stylesheet: every colour token holds both values through <code>light-dark()</code>.</p>
+  <p>Sections open and close, and every control takes keyboard focus. Buttons do nothing here.</p>
+</header>
+<main class="boards">
+<article class="board" aria-label="1. First run">
+  <div class="board-label"><b>1. First run</b><span>No token saved, so Connection is open.</span></div>
+  <div class="frame" data-theme="light">
+    <div class="chrome-bar"><i></i>Browser MCP Bridge</div>
+    <div class="bmb">
+<div id="s1-status" class="status status--err" role="status">
+  <svg class="icon" aria-hidden="true"><use id="s1-status-icon" href="#i-err"></use></svg>
+  <p id="s1-status-text"><span class="status-key">Not connected.</span> Start a new Claude Code or Codex session (sessions opened before setup do not load the bridge).</p>
+</div>
+
+<section id="s1-ask" class="ask" role="alert" aria-labelledby="s1-ask-title" hidden="">
+  <p class="ask-flag">Waiting for you</p>
+  <h2 class="ask-title" id="s1-ask-title"></h2>
+  <p class="ask-msg" id="s1-ask-msg" style="white-space:pre-wrap"></p>
+  <div class="field">
+    <label class="label" for="s1-ask-text">Note for the agent <span class="label-opt">(optional)</span></label>
+    <input class="input" id="s1-ask-text" type="text" autocomplete="off">
+  </div>
+  <div class="ask-actions" id="s1-ask-buttons"></div>
+</section>
+
+<details class="sec" id="s1-setup" open="">
+  <summary><span class="sec-title">Connection</span></summary>
+  <div class="sec-body">
+    <div class="field">
+      <label class="label" for="s1-token">Bridge token (<code>node server/index.js --token</code>)</label>
+      <div class="row">
+        <input class="input" id="s1-token" type="password" autocomplete="off">
+        <button class="btn btn--primary" id="s1-save" type="button">Save and connect</button>
+      </div>
+    </div>
+  </div>
+</details>
+
+<details class="sec">
+  <summary><span class="sec-title">Settings</span></summary>
+  <div class="sec-body">
+    <div class="field">
+      <label class="label" for="s1-profile-name">Profile name</label>
+      <input class="input" id="s1-profile-name" type="text" autocomplete="off" maxlength="40" placeholder="you@example.com">
+      <p class="help">Tell your agent this name to work in this Chrome profile ("use the work profile"). Leave empty to use the Google account this profile is signed in to.</p>
+    </div>
+    <label class="check" for="s1-trusted">
+      <input id="s1-trusted" type="checkbox">
+      <span><b>Trusted input: real mouse and keyboard events.</b> Works on sites that reject scripted clicks; Tab and shortcuts work. Chrome shows a "debugging this browser" bar while it is on.</span>
+    </label>
+  </div>
+</details>
+
+<details class="sec" id="s1-sites">
+  <summary><span class="sec-title">Site rules</span><span class="sec-meta" id="s1-rules-count"></span></summary>
+  <div class="sec-body">
+    <p class="help"><b>Allow:</b> the agent works freely. <b>Ask:</b> you confirm each action. <b>Block:</b> the agent can't see or touch the site. A rule for bank.com covers its subdomains.</p>
+    <div class="rule rule--default">
+      <label class="rule-name" for="s1-default-rule">Every other site</label>
+      <span class="select"><select id="s1-default-rule"><option value="allow" selected="">Allow</option><option value="ask">Ask</option></select></span>
+    </div>
+    <ul class="rules" id="s1-rules"><li class="help">No site rules yet.</li></ul>
+    <form class="rule" id="s1-add-rule">
+      <input class="input" id="s1-rule-host" type="text" placeholder="example.com" aria-label="Site" autocomplete="off" required="">
+      <span class="select"><select id="s1-rule-value" aria-label="Rule"><option value="ask" selected="">Ask</option><option value="block">Block</option><option value="allow">Allow</option></select></span>
+      <button class="btn">Add</button>
+    </form>
+  </div>
+</details>
+
+<details class="sec">
+  <summary><span class="sec-title">Saved helpers</span><span class="sec-meta" id="s1-helpers-count"></span></summary>
+  <div class="sec-body">
+    <p class="help">Step lists the agent saved for a site and can rerun.</p>
+    <div id="s1-helpers"><p class="help">None yet.</p></div>
+  </div>
+</details>
+
+<details class="sec" open="">
+  <summary><span class="sec-title">Sessions</span></summary>
+  <ul class="sec-body sec-body--flush" id="s1-sessions"><li class="empty">None yet. A session appears here when an agent uses the browser.</li></ul>
+  <p class="note">The last 10 agent sessions. Tokens are an estimate of browser tool traffic, not the model's total usage.</p>
+</details>
+
+<details class="sec" open="">
+  <summary><span class="sec-title">Agent activity</span></summary>
+  <button class="btn btn--quiet sec-action" id="s1-clear" type="button" disabled="">Clear</button>
+  <ul class="sec-body sec-body--flush" id="s1-log" aria-live="polite"><li class="empty">None yet.</li></ul>
+</details>
+    </div>
+  </div>
+</article>
+<article class="board" aria-label="2. Connected">
+  <div class="board-label"><b>2. Connected</b><span>Normal use: rules, helpers, sessions and activity.</span></div>
+  <div class="frame" data-theme="light">
+    <div class="chrome-bar"><i></i>Browser MCP Bridge</div>
+    <div class="bmb">
+<div id="s2-status" class="status status--ok" role="status">
+  <svg class="icon" aria-hidden="true"><use id="s2-status-icon" href="#i-ok"></use></svg>
+  <p id="s2-status-text"><span class="status-key">Connected</span> to Claude Code as profile <span class="status-id">"you@example.com"</span></p>
+</div>
+
+<section id="s2-ask" class="ask" role="alert" aria-labelledby="s2-ask-title" hidden="">
+  <p class="ask-flag">Waiting for you</p>
+  <h2 class="ask-title" id="s2-ask-title"></h2>
+  <p class="ask-msg" id="s2-ask-msg" style="white-space:pre-wrap"></p>
+  <div class="field">
+    <label class="label" for="s2-ask-text">Note for the agent <span class="label-opt">(optional)</span></label>
+    <input class="input" id="s2-ask-text" type="text" autocomplete="off">
+  </div>
+  <div class="ask-actions" id="s2-ask-buttons"></div>
+</section>
+
+<details class="sec" id="s2-setup">
+  <summary><span class="sec-title">Connection</span></summary>
+  <div class="sec-body">
+    <div class="field">
+      <label class="label" for="s2-token">Bridge token (<code>node server/index.js --token</code>)</label>
+      <div class="row">
+        <input class="input" id="s2-token" type="password" autocomplete="off" value="x">
+        <button class="btn btn--primary" id="s2-save" type="button">Save and connect</button>
+      </div>
+    </div>
+  </div>
+</details>
+
+<details class="sec">
+  <summary><span class="sec-title">Settings</span></summary>
+  <div class="sec-body">
+    <div class="field">
+      <label class="label" for="s2-profile-name">Profile name</label>
+      <input class="input" id="s2-profile-name" type="text" autocomplete="off" maxlength="40" placeholder="you@example.com">
+      <p class="help">Tell your agent this name to work in this Chrome profile ("use the work profile"). Leave empty to use the Google account this profile is signed in to.</p>
+    </div>
+    <label class="check" for="s2-trusted">
+      <input id="s2-trusted" type="checkbox" checked="">
+      <span><b>Trusted input: real mouse and keyboard events.</b> Works on sites that reject scripted clicks; Tab and shortcuts work. Chrome shows a "debugging this browser" bar while it is on.</span>
+    </label>
+  </div>
+</details>
+
+<details class="sec" id="s2-sites" open="">
+  <summary><span class="sec-title">Site rules</span><span class="sec-meta" id="s2-rules-count">3</span></summary>
+  <div class="sec-body">
+    <p class="help"><b>Allow:</b> the agent works freely. <b>Ask:</b> you confirm each action. <b>Block:</b> the agent can't see or touch the site. A rule for bank.com covers its subdomains.</p>
+    <div class="rule rule--default">
+      <label class="rule-name" for="s2-default-rule">Every other site</label>
+      <span class="select"><select id="s2-default-rule"><option value="allow" selected="">Allow</option><option value="ask">Ask</option></select></span>
+    </div>
+    <ul class="rules" id="s2-rules"><li class="rule"><span class="rule-host">bank.com</span><span class="select"><select aria-label="Rule for bank.com"><option value="allow">Allow</option><option value="ask">Ask</option><option value="block" selected="">Block</option></select></span><button type="button" class="icon-btn" aria-label="Remove rule for bank.com"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button></li><li class="rule"><span class="rule-host">github.com</span><span class="select"><select aria-label="Rule for github.com"><option value="allow" selected="">Allow</option><option value="ask">Ask</option><option value="block">Block</option></select></span><button type="button" class="icon-btn" aria-label="Remove rule for github.com"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button></li><li class="rule"><span class="rule-host">mail.google.com</span><span class="select"><select aria-label="Rule for mail.google.com"><option value="allow">Allow</option><option value="ask" selected="">Ask</option><option value="block">Block</option></select></span><button type="button" class="icon-btn" aria-label="Remove rule for mail.google.com"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button></li></ul>
+    <form class="rule" id="s2-add-rule">
+      <input class="input" id="s2-rule-host" type="text" placeholder="example.com" aria-label="Site" autocomplete="off" required="">
+      <span class="select"><select id="s2-rule-value" aria-label="Rule"><option value="ask" selected="">Ask</option><option value="block">Block</option><option value="allow">Allow</option></select></span>
+      <button class="btn">Add</button>
+    </form>
+  </div>
+</details>
+
+<details class="sec" open="">
+  <summary><span class="sec-title">Saved helpers</span><span class="sec-meta" id="s2-helpers-count">3</span></summary>
+  <div class="sec-body">
+    <p class="help">Step lists the agent saved for a site and can rerun.</p>
+    <div id="s2-helpers"><div class="hgroup"><h3 class="hsite">dash.cloudflare.com</h3><ul><li class="helper"><div><span class="helper-name">purge-cache</span><span class="helper-steps">4 steps</span><p class="helper-desc">Pick the zone, open Caching, purge everything.</p></div><button type="button" class="icon-btn" aria-label="Delete helper purge-cache for dash.cloudflare.com"><svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg></button></li></ul></div><div class="hgroup"><h3 class="hsite">github.com</h3><ul><li class="helper"><div><span class="helper-name">merge-green-pr</span><span class="helper-steps">7 steps</span><p class="helper-desc">Open the pull request, wait for checks, squash and merge.</p></div><button type="button" class="icon-btn" aria-label="Delete helper merge-green-pr for github.com"><svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg></button></li><li class="helper"><div><span class="helper-name">new-issue-from-template</span><span class="helper-steps">5 steps</span><p class="helper-desc">File a bug with the repository's bug report template.</p></div><button type="button" class="icon-btn" aria-label="Delete helper new-issue-from-template for github.com"><svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg></button></li></ul></div></div>
+  </div>
+</details>
+
+<details class="sec" open="">
+  <summary><span class="sec-title">Sessions</span></summary>
+  <ul class="sec-body sec-body--flush" id="s2-sessions"><li class="session session--active"><div class="session-top"><span class="session-name">Claude Code</span><span class="session-id">a1b2</span><span class="session-now">Active</span><span class="session-when">2 min ago</span></div><div class="session-stats"><span title="First to last action">12 min</span><span>38 s in browser</span><span>42 calls</span><span>≈ 12.4k tokens</span></div></li><li class="session"><div class="session-top"><span class="session-name">Codex</span><span class="session-id">9f3e</span><span class="session-when">1 h ago</span></div><div class="session-stats"><span title="First to last action">6 min</span><span>21 s in browser</span><span>17 calls</span><span>≈ 5.1k tokens</span></div></li><li class="session"><div class="session-top"><span class="session-name">Claude Code</span><span class="session-id">7c0d</span><span class="session-when">3 h ago</span></div><div class="session-stats"><span title="First to last action">31 min</span><span>2 min in browser</span><span>118 calls</span><span>≈ 41.7k tokens</span></div></li></ul>
+  <p class="note">The last 10 agent sessions. Tokens are an estimate of browser tool traffic, not the model's total usage.</p>
+</details>
+
+<details class="sec" open="">
+  <summary><span class="sec-title">Agent activity</span></summary>
+  <button class="btn btn--quiet sec-action" id="s2-clear" type="button">Clear</button>
+  <ul class="sec-body sec-body--flush" id="s2-log" aria-live="polite"><li class="log"><div class="log-head"><span class="log-cmd">click</span><span class="log-meta">160 ms · 12:05:41 PM</span></div><pre class="log-io">{"ref":12}
+<span class="log-res">→ Clicked button "Squash and merge"</span></pre></li><li class="log"><div class="log-head"><span class="log-cmd">read_page</span><span class="log-meta">92 ms · 12:05:37 PM</span></div><pre class="log-io">{"filter":"checks"}
+<span class="log-res">→ Title: Add retry to token refresh #482
+All checks have passed</span></pre></li><li class="log log--fail"><div class="log-head"><span class="log-cmd"><span class="log-x" aria-label="Failed">✗</span> type</span><span class="log-meta">3004 ms · 12:05:28 PM</span></div><pre class="log-io">{"selector":"#new_comment_field","text":"Merging."}
+<span class="log-res">→ Element not found (selector #new_comment_field)</span></pre></li><li class="log"><div class="log-head"><span class="log-cmd">navigate</span><span class="log-meta">890 ms · 12:05:21 PM</span></div><pre class="log-io">{"url":"https://github.com/acme/bridge/pull/482"}
+<span class="log-res">→ Tab 3 (your tab): Add retry to token refresh · Pull Request #482</span></pre></li></ul>
+</details>
+    </div>
+  </div>
+</article>
+<article class="board" aria-label="3. Agent asks you">
+  <div class="board-label"><b>3. Agent asks you</b><span>ask_human: Done or "I won't do this", with an optional note.</span></div>
+  <div class="frame" data-theme="light">
+    <div class="chrome-bar"><i></i>Browser MCP Bridge</div>
+    <div class="bmb">
+<div id="s3-status" class="status status--ok" role="status">
+  <svg class="icon" aria-hidden="true"><use id="s3-status-icon" href="#i-ok"></use></svg>
+  <p id="s3-status-text"><span class="status-key">Connected</span> to Claude Code as profile <span class="status-id">"you@example.com"</span></p>
+</div>
+
+<section id="s3-ask" class="ask" role="alert" aria-labelledby="s3-ask-title">
+  <p class="ask-flag">Waiting for you</p>
+  <h2 class="ask-title" id="s3-ask-title">Your agent needs help</h2>
+  <p class="ask-msg" id="s3-ask-msg" style="white-space:pre-wrap">dash.cloudflare.com is asking for a code from your authenticator app. Type it into the page in tab 2, then press Done.</p>
+  <div class="field">
+    <label class="label" for="s3-ask-text">Note for the agent <span class="label-opt">(optional)</span></label>
+    <input class="input" id="s3-ask-text" type="text" autocomplete="off">
+  </div>
+  <div class="ask-actions" id="s3-ask-buttons"><button type="button" class="btn btn--primary">Done</button><button type="button" class="btn">I won't do this</button></div>
+</section>
+
+<details class="sec" id="s3-setup">
+  <summary><span class="sec-title">Connection</span></summary>
+  <div class="sec-body">
+    <div class="field">
+      <label class="label" for="s3-token">Bridge token (<code>node server/index.js --token</code>)</label>
+      <div class="row">
+        <input class="input" id="s3-token" type="password" autocomplete="off" value="x">
+        <button class="btn btn--primary" id="s3-save" type="button">Save and connect</button>
+      </div>
+    </div>
+  </div>
+</details>
+
+<details class="sec">
+  <summary><span class="sec-title">Settings</span></summary>
+  <div class="sec-body">
+    <div class="field">
+      <label class="label" for="s3-profile-name">Profile name</label>
+      <input class="input" id="s3-profile-name" type="text" autocomplete="off" maxlength="40" placeholder="profile-9fdd">
+      <p class="help">Tell your agent this name to work in this Chrome profile ("use the work profile"). Leave empty to use the Google account this profile is signed in to.</p>
+    </div>
+    <label class="check" for="s3-trusted">
+      <input id="s3-trusted" type="checkbox">
+      <span><b>Trusted input: real mouse and keyboard events.</b> Works on sites that reject scripted clicks; Tab and shortcuts work. Chrome shows a "debugging this browser" bar while it is on.</span>
+    </label>
+  </div>
+</details>
+
+<details class="sec" id="s3-sites">
+  <summary><span class="sec-title">Site rules</span><span class="sec-meta" id="s3-rules-count">3</span></summary>
+  <div class="sec-body">
+    <p class="help"><b>Allow:</b> the agent works freely. <b>Ask:</b> you confirm each action. <b>Block:</b> the agent can't see or touch the site. A rule for bank.com covers its subdomains.</p>
+    <div class="rule rule--default">
+      <label class="rule-name" for="s3-default-rule">Every other site</label>
+      <span class="select"><select id="s3-default-rule"><option value="allow" selected="">Allow</option><option value="ask">Ask</option></select></span>
+    </div>
+    <ul class="rules" id="s3-rules"><li class="rule"><span class="rule-host">bank.com</span><span class="select"><select aria-label="Rule for bank.com"><option value="allow">Allow</option><option value="ask">Ask</option><option value="block" selected="">Block</option></select></span><button type="button" class="icon-btn" aria-label="Remove rule for bank.com"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button></li><li class="rule"><span class="rule-host">github.com</span><span class="select"><select aria-label="Rule for github.com"><option value="allow" selected="">Allow</option><option value="ask">Ask</option><option value="block">Block</option></select></span><button type="button" class="icon-btn" aria-label="Remove rule for github.com"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button></li><li class="rule"><span class="rule-host">mail.google.com</span><span class="select"><select aria-label="Rule for mail.google.com"><option value="allow">Allow</option><option value="ask" selected="">Ask</option><option value="block">Block</option></select></span><button type="button" class="icon-btn" aria-label="Remove rule for mail.google.com"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button></li></ul>
+    <form class="rule" id="s3-add-rule">
+      <input class="input" id="s3-rule-host" type="text" placeholder="example.com" aria-label="Site" autocomplete="off" required="">
+      <span class="select"><select id="s3-rule-value" aria-label="Rule"><option value="ask" selected="">Ask</option><option value="block">Block</option><option value="allow">Allow</option></select></span>
+      <button class="btn">Add</button>
+    </form>
+  </div>
+</details>
+
+<details class="sec">
+  <summary><span class="sec-title">Saved helpers</span><span class="sec-meta" id="s3-helpers-count">3</span></summary>
+  <div class="sec-body">
+    <p class="help">Step lists the agent saved for a site and can rerun.</p>
+    <div id="s3-helpers"><div class="hgroup"><h3 class="hsite">dash.cloudflare.com</h3><ul><li class="helper"><div><span class="helper-name">purge-cache</span><span class="helper-steps">4 steps</span><p class="helper-desc">Pick the zone, open Caching, purge everything.</p></div><button type="button" class="icon-btn" aria-label="Delete helper purge-cache for dash.cloudflare.com"><svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg></button></li></ul></div><div class="hgroup"><h3 class="hsite">github.com</h3><ul><li class="helper"><div><span class="helper-name">merge-green-pr</span><span class="helper-steps">7 steps</span><p class="helper-desc">Open the pull request, wait for checks, squash and merge.</p></div><button type="button" class="icon-btn" aria-label="Delete helper merge-green-pr for github.com"><svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg></button></li><li class="helper"><div><span class="helper-name">new-issue-from-template</span><span class="helper-steps">5 steps</span><p class="helper-desc">File a bug with the repository's bug report template.</p></div><button type="button" class="icon-btn" aria-label="Delete helper new-issue-from-template for github.com"><svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg></button></li></ul></div></div>
+  </div>
+</details>
+
+<details class="sec" open="">
+  <summary><span class="sec-title">Sessions</span></summary>
+  <ul class="sec-body sec-body--flush" id="s3-sessions"><li class="session session--active"><div class="session-top"><span class="session-name">Claude Code</span><span class="session-id">a1b2</span><span class="session-now">Active</span><span class="session-when">2 min ago</span></div><div class="session-stats"><span title="First to last action">12 min</span><span>38 s in browser</span><span>42 calls</span><span>≈ 12.4k tokens</span></div></li><li class="session"><div class="session-top"><span class="session-name">Codex</span><span class="session-id">9f3e</span><span class="session-when">1 h ago</span></div><div class="session-stats"><span title="First to last action">6 min</span><span>21 s in browser</span><span>17 calls</span><span>≈ 5.1k tokens</span></div></li><li class="session"><div class="session-top"><span class="session-name">Claude Code</span><span class="session-id">7c0d</span><span class="session-when">3 h ago</span></div><div class="session-stats"><span title="First to last action">31 min</span><span>2 min in browser</span><span>118 calls</span><span>≈ 41.7k tokens</span></div></li></ul>
+  <p class="note">The last 10 agent sessions. Tokens are an estimate of browser tool traffic, not the model's total usage.</p>
+</details>
+
+<details class="sec" open="">
+  <summary><span class="sec-title">Agent activity</span></summary>
+  <button class="btn btn--quiet sec-action" id="s3-clear" type="button">Clear</button>
+  <ul class="sec-body sec-body--flush" id="s3-log" aria-live="polite"><li class="log"><div class="log-head"><span class="log-cmd">click</span><span class="log-meta">160 ms · 12:05:41 PM</span></div><pre class="log-io">{"ref":12}
+<span class="log-res">→ Clicked button "Squash and merge"</span></pre></li><li class="log"><div class="log-head"><span class="log-cmd">read_page</span><span class="log-meta">92 ms · 12:05:37 PM</span></div><pre class="log-io">{"filter":"checks"}
+<span class="log-res">→ Title: Add retry to token refresh #482
+All checks have passed</span></pre></li><li class="log log--fail"><div class="log-head"><span class="log-cmd"><span class="log-x" aria-label="Failed">✗</span> type</span><span class="log-meta">3004 ms · 12:05:28 PM</span></div><pre class="log-io">{"selector":"#new_comment_field","text":"Merging."}
+<span class="log-res">→ Element not found (selector #new_comment_field)</span></pre></li><li class="log"><div class="log-head"><span class="log-cmd">navigate</span><span class="log-meta">890 ms · 12:05:21 PM</span></div><pre class="log-io">{"url":"https://github.com/acme/bridge/pull/482"}
+<span class="log-res">→ Tab 3 (your tab): Add retry to token refresh · Pull Request #482</span></pre></li></ul>
+</details>
+    </div>
+  </div>
+</article>
+<article class="board" aria-label="4. Site confirmation">
+  <div class="board-label"><b>4. Site confirmation</b><span>An action on a site set to Ask waits for you.</span></div>
+  <div class="frame" data-theme="light">
+    <div class="chrome-bar"><i></i>Browser MCP Bridge</div>
+    <div class="bmb">
+<div id="s4-status" class="status status--ok" role="status">
+  <svg class="icon" aria-hidden="true"><use id="s4-status-icon" href="#i-ok"></use></svg>
+  <p id="s4-status-text"><span class="status-key">Connected</span> to Claude Code as profile <span class="status-id">"you@example.com"</span></p>
+</div>
+
+<section id="s4-ask" class="ask" role="alert" aria-labelledby="s4-ask-title">
+  <p class="ask-flag">Waiting for you</p>
+  <h2 class="ask-title" id="s4-ask-title">Allow this agent action?</h2>
+  <p class="ask-msg" id="s4-ask-msg" style="white-space:pre-wrap">Click "Send" on mail.google.com</p>
+  <div class="field">
+    <label class="label" for="s4-ask-text">Note for the agent <span class="label-opt">(optional)</span></label>
+    <input class="input" id="s4-ask-text" type="text" autocomplete="off">
+  </div>
+  <div class="ask-actions ask-actions--stack" id="s4-ask-buttons"><button type="button" class="btn btn--primary">Allow</button><button type="button" class="btn">Allow on this site for 15 min</button><button type="button" class="btn btn--danger">Deny</button></div>
+</section>
+
+<details class="sec" id="s4-setup">
+  <summary><span class="sec-title">Connection</span></summary>
+  <div class="sec-body">
+    <div class="field">
+      <label class="label" for="s4-token">Bridge token (<code>node server/index.js --token</code>)</label>
+      <div class="row">
+        <input class="input" id="s4-token" type="password" autocomplete="off" value="x">
+        <button class="btn btn--primary" id="s4-save" type="button">Save and connect</button>
+      </div>
+    </div>
+  </div>
+</details>
+
+<details class="sec">
+  <summary><span class="sec-title">Settings</span></summary>
+  <div class="sec-body">
+    <div class="field">
+      <label class="label" for="s4-profile-name">Profile name</label>
+      <input class="input" id="s4-profile-name" type="text" autocomplete="off" maxlength="40" placeholder="you@example.com">
+      <p class="help">Tell your agent this name to work in this Chrome profile ("use the work profile"). Leave empty to use the Google account this profile is signed in to.</p>
+    </div>
+    <label class="check" for="s4-trusted">
+      <input id="s4-trusted" type="checkbox">
+      <span><b>Trusted input: real mouse and keyboard events.</b> Works on sites that reject scripted clicks; Tab and shortcuts work. Chrome shows a "debugging this browser" bar while it is on.</span>
+    </label>
+  </div>
+</details>
+
+<details class="sec" id="s4-sites">
+  <summary><span class="sec-title">Site rules</span><span class="sec-meta" id="s4-rules-count">3</span></summary>
+  <div class="sec-body">
+    <p class="help"><b>Allow:</b> the agent works freely. <b>Ask:</b> you confirm each action. <b>Block:</b> the agent can't see or touch the site. A rule for bank.com covers its subdomains.</p>
+    <div class="rule rule--default">
+      <label class="rule-name" for="s4-default-rule">Every other site</label>
+      <span class="select"><select id="s4-default-rule"><option value="allow" selected="">Allow</option><option value="ask">Ask</option></select></span>
+    </div>
+    <ul class="rules" id="s4-rules"><li class="rule"><span class="rule-host">bank.com</span><span class="select"><select aria-label="Rule for bank.com"><option value="allow">Allow</option><option value="ask">Ask</option><option value="block" selected="">Block</option></select></span><button type="button" class="icon-btn" aria-label="Remove rule for bank.com"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button></li><li class="rule"><span class="rule-host">github.com</span><span class="select"><select aria-label="Rule for github.com"><option value="allow" selected="">Allow</option><option value="ask">Ask</option><option value="block">Block</option></select></span><button type="button" class="icon-btn" aria-label="Remove rule for github.com"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button></li><li class="rule"><span class="rule-host">mail.google.com</span><span class="select"><select aria-label="Rule for mail.google.com"><option value="allow">Allow</option><option value="ask" selected="">Ask</option><option value="block">Block</option></select></span><button type="button" class="icon-btn" aria-label="Remove rule for mail.google.com"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button></li></ul>
+    <form class="rule" id="s4-add-rule">
+      <input class="input" id="s4-rule-host" type="text" placeholder="example.com" aria-label="Site" autocomplete="off" required="">
+      <span class="select"><select id="s4-rule-value" aria-label="Rule"><option value="ask" selected="">Ask</option><option value="block">Block</option><option value="allow">Allow</option></select></span>
+      <button class="btn">Add</button>
+    </form>
+  </div>
+</details>
+
+<details class="sec">
+  <summary><span class="sec-title">Saved helpers</span><span class="sec-meta" id="s4-helpers-count">3</span></summary>
+  <div class="sec-body">
+    <p class="help">Step lists the agent saved for a site and can rerun.</p>
+    <div id="s4-helpers"><div class="hgroup"><h3 class="hsite">dash.cloudflare.com</h3><ul><li class="helper"><div><span class="helper-name">purge-cache</span><span class="helper-steps">4 steps</span><p class="helper-desc">Pick the zone, open Caching, purge everything.</p></div><button type="button" class="icon-btn" aria-label="Delete helper purge-cache for dash.cloudflare.com"><svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg></button></li></ul></div><div class="hgroup"><h3 class="hsite">github.com</h3><ul><li class="helper"><div><span class="helper-name">merge-green-pr</span><span class="helper-steps">7 steps</span><p class="helper-desc">Open the pull request, wait for checks, squash and merge.</p></div><button type="button" class="icon-btn" aria-label="Delete helper merge-green-pr for github.com"><svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg></button></li><li class="helper"><div><span class="helper-name">new-issue-from-template</span><span class="helper-steps">5 steps</span><p class="helper-desc">File a bug with the repository's bug report template.</p></div><button type="button" class="icon-btn" aria-label="Delete helper new-issue-from-template for github.com"><svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg></button></li></ul></div></div>
+  </div>
+</details>
+
+<details class="sec" open="">
+  <summary><span class="sec-title">Sessions</span></summary>
+  <ul class="sec-body sec-body--flush" id="s4-sessions"><li class="session session--active"><div class="session-top"><span class="session-name">Claude Code</span><span class="session-id">a1b2</span><span class="session-now">Active</span><span class="session-when">2 min ago</span></div><div class="session-stats"><span title="First to last action">12 min</span><span>38 s in browser</span><span>42 calls</span><span>≈ 12.4k tokens</span></div></li><li class="session"><div class="session-top"><span class="session-name">Codex</span><span class="session-id">9f3e</span><span class="session-when">1 h ago</span></div><div class="session-stats"><span title="First to last action">6 min</span><span>21 s in browser</span><span>17 calls</span><span>≈ 5.1k tokens</span></div></li><li class="session"><div class="session-top"><span class="session-name">Claude Code</span><span class="session-id">7c0d</span><span class="session-when">3 h ago</span></div><div class="session-stats"><span title="First to last action">31 min</span><span>2 min in browser</span><span>118 calls</span><span>≈ 41.7k tokens</span></div></li></ul>
+  <p class="note">The last 10 agent sessions. Tokens are an estimate of browser tool traffic, not the model's total usage.</p>
+</details>
+
+<details class="sec" open="">
+  <summary><span class="sec-title">Agent activity</span></summary>
+  <button class="btn btn--quiet sec-action" id="s4-clear" type="button">Clear</button>
+  <ul class="sec-body sec-body--flush" id="s4-log" aria-live="polite"><li class="log"><div class="log-head"><span class="log-cmd">click</span><span class="log-meta">160 ms · 12:05:41 PM</span></div><pre class="log-io">{"ref":12}
+<span class="log-res">→ Clicked button "Squash and merge"</span></pre></li><li class="log"><div class="log-head"><span class="log-cmd">read_page</span><span class="log-meta">92 ms · 12:05:37 PM</span></div><pre class="log-io">{"filter":"checks"}
+<span class="log-res">→ Title: Add retry to token refresh #482
+All checks have passed</span></pre></li><li class="log log--fail"><div class="log-head"><span class="log-cmd"><span class="log-x" aria-label="Failed">✗</span> type</span><span class="log-meta">3004 ms · 12:05:28 PM</span></div><pre class="log-io">{"selector":"#new_comment_field","text":"Merging."}
+<span class="log-res">→ Element not found (selector #new_comment_field)</span></pre></li><li class="log"><div class="log-head"><span class="log-cmd">navigate</span><span class="log-meta">890 ms · 12:05:21 PM</span></div><pre class="log-io">{"url":"https://github.com/acme/bridge/pull/482"}
+<span class="log-res">→ Tab 3 (your tab): Add retry to token refresh · Pull Request #482</span></pre></li></ul>
+</details>
+    </div>
+  </div>
+</article>
+<article class="board" aria-label="5. Dark">
+  <div class="board-label"><b>5. Dark</b><span>State 2 with the system set to dark.</span></div>
+  <div class="frame" data-theme="dark">
+    <div class="chrome-bar"><i></i>Browser MCP Bridge</div>
+    <div class="bmb">
+<div id="s5-status" class="status status--ok" role="status">
+  <svg class="icon" aria-hidden="true"><use id="s5-status-icon" href="#i-ok"></use></svg>
+  <p id="s5-status-text"><span class="status-key">Connected</span> to Claude Code as profile <span class="status-id">"you@example.com"</span></p>
+</div>
+
+<section id="s5-ask" class="ask" role="alert" aria-labelledby="s5-ask-title" hidden="">
+  <p class="ask-flag">Waiting for you</p>
+  <h2 class="ask-title" id="s5-ask-title"></h2>
+  <p class="ask-msg" id="s5-ask-msg" style="white-space:pre-wrap"></p>
+  <div class="field">
+    <label class="label" for="s5-ask-text">Note for the agent <span class="label-opt">(optional)</span></label>
+    <input class="input" id="s5-ask-text" type="text" autocomplete="off">
+  </div>
+  <div class="ask-actions" id="s5-ask-buttons"></div>
+</section>
+
+<details class="sec" id="s5-setup">
+  <summary><span class="sec-title">Connection</span></summary>
+  <div class="sec-body">
+    <div class="field">
+      <label class="label" for="s5-token">Bridge token (<code>node server/index.js --token</code>)</label>
+      <div class="row">
+        <input class="input" id="s5-token" type="password" autocomplete="off" value="x">
+        <button class="btn btn--primary" id="s5-save" type="button">Save and connect</button>
+      </div>
+    </div>
+  </div>
+</details>
+
+<details class="sec">
+  <summary><span class="sec-title">Settings</span></summary>
+  <div class="sec-body">
+    <div class="field">
+      <label class="label" for="s5-profile-name">Profile name</label>
+      <input class="input" id="s5-profile-name" type="text" autocomplete="off" maxlength="40" placeholder="you@example.com">
+      <p class="help">Tell your agent this name to work in this Chrome profile ("use the work profile"). Leave empty to use the Google account this profile is signed in to.</p>
+    </div>
+    <label class="check" for="s5-trusted">
+      <input id="s5-trusted" type="checkbox" checked="">
+      <span><b>Trusted input: real mouse and keyboard events.</b> Works on sites that reject scripted clicks; Tab and shortcuts work. Chrome shows a "debugging this browser" bar while it is on.</span>
+    </label>
+  </div>
+</details>
+
+<details class="sec" id="s5-sites" open="">
+  <summary><span class="sec-title">Site rules</span><span class="sec-meta" id="s5-rules-count">3</span></summary>
+  <div class="sec-body">
+    <p class="help"><b>Allow:</b> the agent works freely. <b>Ask:</b> you confirm each action. <b>Block:</b> the agent can't see or touch the site. A rule for bank.com covers its subdomains.</p>
+    <div class="rule rule--default">
+      <label class="rule-name" for="s5-default-rule">Every other site</label>
+      <span class="select"><select id="s5-default-rule"><option value="allow" selected="">Allow</option><option value="ask">Ask</option></select></span>
+    </div>
+    <ul class="rules" id="s5-rules"><li class="rule"><span class="rule-host">bank.com</span><span class="select"><select aria-label="Rule for bank.com"><option value="allow">Allow</option><option value="ask">Ask</option><option value="block" selected="">Block</option></select></span><button type="button" class="icon-btn" aria-label="Remove rule for bank.com"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button></li><li class="rule"><span class="rule-host">github.com</span><span class="select"><select aria-label="Rule for github.com"><option value="allow" selected="">Allow</option><option value="ask">Ask</option><option value="block">Block</option></select></span><button type="button" class="icon-btn" aria-label="Remove rule for github.com"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button></li><li class="rule"><span class="rule-host">mail.google.com</span><span class="select"><select aria-label="Rule for mail.google.com"><option value="allow">Allow</option><option value="ask" selected="">Ask</option><option value="block">Block</option></select></span><button type="button" class="icon-btn" aria-label="Remove rule for mail.google.com"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button></li></ul>
+    <form class="rule" id="s5-add-rule">
+      <input class="input" id="s5-rule-host" type="text" placeholder="example.com" aria-label="Site" autocomplete="off" required="">
+      <span class="select"><select id="s5-rule-value" aria-label="Rule"><option value="ask" selected="">Ask</option><option value="block">Block</option><option value="allow">Allow</option></select></span>
+      <button class="btn">Add</button>
+    </form>
+  </div>
+</details>
+
+<details class="sec">
+  <summary><span class="sec-title">Saved helpers</span><span class="sec-meta" id="s5-helpers-count">3</span></summary>
+  <div class="sec-body">
+    <p class="help">Step lists the agent saved for a site and can rerun.</p>
+    <div id="s5-helpers"><div class="hgroup"><h3 class="hsite">dash.cloudflare.com</h3><ul><li class="helper"><div><span class="helper-name">purge-cache</span><span class="helper-steps">4 steps</span><p class="helper-desc">Pick the zone, open Caching, purge everything.</p></div><button type="button" class="icon-btn" aria-label="Delete helper purge-cache for dash.cloudflare.com"><svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg></button></li></ul></div><div class="hgroup"><h3 class="hsite">github.com</h3><ul><li class="helper"><div><span class="helper-name">merge-green-pr</span><span class="helper-steps">7 steps</span><p class="helper-desc">Open the pull request, wait for checks, squash and merge.</p></div><button type="button" class="icon-btn" aria-label="Delete helper merge-green-pr for github.com"><svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg></button></li><li class="helper"><div><span class="helper-name">new-issue-from-template</span><span class="helper-steps">5 steps</span><p class="helper-desc">File a bug with the repository's bug report template.</p></div><button type="button" class="icon-btn" aria-label="Delete helper new-issue-from-template for github.com"><svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg></button></li></ul></div></div>
+  </div>
+</details>
+
+<details class="sec" open="">
+  <summary><span class="sec-title">Sessions</span></summary>
+  <ul class="sec-body sec-body--flush" id="s5-sessions"><li class="session session--active"><div class="session-top"><span class="session-name">Claude Code</span><span class="session-id">a1b2</span><span class="session-now">Active</span><span class="session-when">2 min ago</span></div><div class="session-stats"><span title="First to last action">12 min</span><span>38 s in browser</span><span>42 calls</span><span>≈ 12.4k tokens</span></div></li><li class="session"><div class="session-top"><span class="session-name">Codex</span><span class="session-id">9f3e</span><span class="session-when">1 h ago</span></div><div class="session-stats"><span title="First to last action">6 min</span><span>21 s in browser</span><span>17 calls</span><span>≈ 5.1k tokens</span></div></li><li class="session"><div class="session-top"><span class="session-name">Claude Code</span><span class="session-id">7c0d</span><span class="session-when">3 h ago</span></div><div class="session-stats"><span title="First to last action">31 min</span><span>2 min in browser</span><span>118 calls</span><span>≈ 41.7k tokens</span></div></li></ul>
+  <p class="note">The last 10 agent sessions. Tokens are an estimate of browser tool traffic, not the model's total usage.</p>
+</details>
+
+<details class="sec" open="">
+  <summary><span class="sec-title">Agent activity</span></summary>
+  <button class="btn btn--quiet sec-action" id="s5-clear" type="button">Clear</button>
+  <ul class="sec-body sec-body--flush" id="s5-log" aria-live="polite"><li class="log"><div class="log-head"><span class="log-cmd">click</span><span class="log-meta">160 ms · 12:05:41 PM</span></div><pre class="log-io">{"ref":12}
+<span class="log-res">→ Clicked button "Squash and merge"</span></pre></li><li class="log"><div class="log-head"><span class="log-cmd">read_page</span><span class="log-meta">92 ms · 12:05:37 PM</span></div><pre class="log-io">{"filter":"checks"}
+<span class="log-res">→ Title: Add retry to token refresh #482
+All checks have passed</span></pre></li><li class="log log--fail"><div class="log-head"><span class="log-cmd"><span class="log-x" aria-label="Failed">✗</span> type</span><span class="log-meta">3004 ms · 12:05:28 PM</span></div><pre class="log-io">{"selector":"#new_comment_field","text":"Merging."}
+<span class="log-res">→ Element not found (selector #new_comment_field)</span></pre></li><li class="log"><div class="log-head"><span class="log-cmd">navigate</span><span class="log-meta">890 ms · 12:05:21 PM</span></div><pre class="log-io">{"url":"https://github.com/acme/bridge/pull/482"}
+<span class="log-res">→ Tab 3 (your tab): Add retry to token refresh · Pull Request #482</span></pre></li></ul>
+</details>
+    </div>
+  </div>
+</article>
+</main>
+</body>
+</html>

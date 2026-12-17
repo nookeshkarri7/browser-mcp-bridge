@@ -177,3 +177,7 @@
 /* ---- extension only (not in the design sheet) ---- */
 /* .ask and friends set display, which would otherwise override the hidden attribute */
 .bmb [hidden] { display: none !important; }
+/* empty text inside a flush list (Sessions, Agent activity) keeps the section's side padding */
+.sec-body--flush > .empty { padding: 4px 12px 12px; }
+/* space between the site groups of saved helpers */
+#helpers { display: grid; gap: 12px; }
